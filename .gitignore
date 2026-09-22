@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.coverage
+.ipynb_checkpoints/
+
+# Entorno virtual (excluir de OneDrive y de git)
+.venv/
+
+# Datos (raw/interim/processed) y artefactos pesados
+data/
+module1/artifacts/*.joblib
+module1/artifacts/*.pkl
+
+# Respaldos de Office / temporales
+~$*
+*.tmp
+
+# IDE
+.vscode/
+.idea/

@@ -40,8 +40,8 @@ Trabajo Final/
 ## Checklist por fases (~25-30 h ≈ 4-5 semanas a 5-8 h/sem)
 
 ### Fase 0 — Setup (2-3 h)
-- [ ] 0.1 git init + .gitignore + README + repo remoto privado (verificar sync de OneDrive pausada)
-- [ ] 0.2 Estructura + pyproject + venv + `pip install -e ".[dev]"` + commit inicial
+- [x] 0.1 git init + .gitignore + README (pendiente: crear repo remoto privado en GitHub y asociarlo - requiere tu cuenta)
+- [x] 0.2 Estructura + pyproject + venv (Python 3.11) + editable install + commit inicial
 
 ### Fase 1 — Ingesta (4-6 h)
 - [ ] 1.0 (0.5-1 h) `catalogoPublicaciones` → `docs/notas-fuentes-cammesa.md` (NEMO, granularidad, vigencia). PDFs + Manual Margo = referencia y plan B de backfill bulk

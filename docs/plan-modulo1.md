@@ -15,7 +15,7 @@ Spike solo si el histórico tiene casos suficientes). Base para reuso en M3.
 - Repo único + venv compartido (`venv + pip`, Python 3.11). M3 abre venv propio solo si hay conflictos.
 - `requirements.txt` seccionado por módulo.
 - OneDrive: excluir de sync `.venv/`, `data/` y `.git/`.
-- Pendiente del usuario: repo remoto privado en GitHub.
+- Repo remoto: github.com/fam9420/trabajo-final-unlu (main).
 
 ## Fuentes (verificado end-to-end salvo donde se indique)
 
@@ -35,7 +35,7 @@ Spike solo si el histórico tiene casos suficientes). Base para reuso en M3.
 ## Checklist por fases (~15-19 h, entra en las ~20 h del módulo)
 
 ### Fase 0 — Setup (hecha)
-- [x] 0.1 git init + .gitignore + README (pendiente: repo remoto en GitHub)
+- [x] 0.1 git init + .gitignore + README + repo remoto origin (main publicado en GitHub)
 - [x] 0.2 Estructura + pyproject + venv (Python 3.11) + editable install + commit inicial
 
 ### Fase 1 — Ingesta (4-5 h)

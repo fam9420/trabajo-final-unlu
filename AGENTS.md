@@ -2,7 +2,7 @@
 
 Versión ajustada a los 4 programas oficiales y a un presupuesto real de ~20 horas de proyecto por módulo. Cada prompt está pensado para que un agente de planificación te devuelva un desglose de tareas, riesgos y recortes — no código.
 
-**Decisión de alcance (opción A):** la red eléctrica del proyecto es un subsistema regional real del SADI (500 kV completo, o 500 kV + 132 kV de la región Centro), convertido desde la base PSS/E pública de CAMMESA y trabajado sobre escenarios estáticos (pico, resto, valle). La reproducción hora por hora de la operación real (tabla de correspondencia CAMMESA ↔ modelo) queda fuera de la diplomatura, como proyecto posterior.
+**Decisión de alcance (opción A):** la red eléctrica del proyecto es un subsistema regional real del SADI: regiones Centro + Cuyo, con 500 kV y 220 kV completos y 132 kV solo donde se conectan los parques solares elegidos. Se incluye Cuyo para que la cadena completa sea verificable: los parques del Módulo 3 son parques reales conectados en nodos reales del modelo, y los diagnósticos del agente se pueden contrastar con la planilla de nodos saturados de CAMMESA. El subsistema se convierte desde la base PSS/E pública de CAMMESA y trabajado sobre escenarios estáticos (pico, resto, valle). La reproducción hora por hora de la operación real (tabla de correspondencia CAMMESA ↔ modelo) queda fuera de la diplomatura, como proyecto posterior.
 
 **Paso previo, antes de empezar el Módulo 2:** descargar la base PSS/E y los unifilares, revisar las condiciones de uso y hacer una prueba de conversión a pandapower en un par de sesiones. Si convierte razonablemente bien, se sigue con el subsistema regional. Si se complica, el plan B del Módulo 4 es una red de prueba IEEE.
 
@@ -40,19 +40,19 @@ argentina:
   calendario, temperatura de las principales zonas de demanda). Comparación de un
   baseline ingenuo, regresión logística y Random Forest.
 - Módulo 2: Despliegue del clasificador del Módulo 1 con Terraform, Docker,
-  Kubernetes y CI/CD. En paralelo, conversión a pandapower de un subsistema
-  regional del SADI desde la base PSS/E de CAMMESA, validada contra el caso
+  Kubernetes y CI/CD. En paralelo, conversión a pandapower del subsistema
+  Centro + Cuyo del SADI desde la base PSS/E de CAMMESA, validada contra el caso
   original.
-- Módulo 3: Predictor de generación de un grupo acotado de parques solares o
-  eólicos (5 a 10) elegidos a nivel nacional por calidad de datos, con LSTM o
+- Módulo 3: Predictor de generación de 5 a 10 parques solares de Cuyo conectados
+  al subsistema, elegidos por calidad de datos, con LSTM o
   arquitectura con atención, usando datos meteorológicos horarios de Open-Meteo
   como insumo principal y la generación por central de CAMMESA como objetivo.
 - Módulo 4: Agente conversacional (LLM) que, mediante un servidor MCP, consulta el
-  subsistema regional del SADI en pandapower y el predictor del Módulo 3 para
-  responder preguntas como "¿puedo inyectar X MW en esta estación en el escenario
-  de pico sin violar restricciones?" o "¿qué pasaría si un parque con este perfil
-  de generación se conectara en este nodo?", generando explicaciones en lenguaje
-  natural.
+  subsistema Centro + Cuyo en pandapower y el predictor del Módulo 3 para
+  responder preguntas como "¿puedo inyectar X MW más en esta estación en el
+  escenario de pico sin violar restricciones?" o "¿qué margen de evacuación tiene
+  la generación solar de esta zona?", generando explicaciones en lenguaje natural
+  que se pueden contrastar con la planilla de nodos saturados de CAMMESA.
 
 Fuentes de datos, todas públicas: CAMMESA (base del SADI en formato PSS/E,
 unifilares por tensión, GeoSADI, costos marginales, demanda y generación
@@ -78,7 +78,7 @@ unidad marginal despachada y no los topes regulatorios.
 
 Alcance de los datos: nivel sistema nacional. El costo marginal del MEM se forma
 para todo el SADI, así que demanda y generación se toman a nivel sistema aunque el
-resto del proyecto trabaje sobre la región Centro.
+resto del proyecto trabaje sobre las regiones Centro y Cuyo.
 
 Features del entregable, alineadas con la práctica estándar de pronóstico de
 precios eléctricos (Weron 2014; benchmark de Lago et al. 2021, epftoolbox):
@@ -154,8 +154,9 @@ TPs incrementales: TP1 cloud + IaC, TP2 Docker + Kubernetes, TP3 CI/CD, TP Final
 integrador en escenario híbrido o multicloud.
 
 Pista paralela, no evaluada por este módulo pero bloqueante para el Módulo 4:
-convertir a pandapower un subsistema regional del SADI (500 kV completo, o
-500 kV + 132 kV de la región Centro) desde la "Base de Datos para Estudios
+convertir a pandapower el subsistema Centro + Cuyo del SADI (500 kV y 220 kV
+completos; 132 kV solo en las zonas donde se conectan los parques solares del
+Módulo 3) desde la "Base de Datos para Estudios
 Eléctricos en el SADI (Formato PSS/E)" de CAMMESA. pandapower no importa PSS/E de
 forma nativa; la ruta prevista es PSS/E → GridCal → MATPOWER → pandapower, o la
 que resulte más confiable en la prueba previa. El subsistema se trabaja sobre los
@@ -169,9 +170,13 @@ Actuá como planificador de proyecto técnico e infraestructura. Necesito que:
    y (b) la conversión del subsistema regional, planificada como trabajo adicional
    acotado.
 2. Para la pista (b), definás cómo recortar el subsistema: qué barras y ramas
-   conservar, cómo representar el resto del SADI en la frontera (equivalentes o
-   inyecciones fijas tomadas del caso base) y cómo verificar que el recorte no
-   distorsiona los flujos internos.
+   conservar en Centro y Cuyo, cómo representar el resto del SADI (NOA, Litoral,
+   GBA, Comahue) en la frontera mediante equivalentes o inyecciones fijas tomadas
+   del caso base, y cómo verificar que el recorte no distorsiona los flujos
+   internos, en particular en los corredores entre Cuyo y Centro.
+   Coordiná con el Módulo 3: los nodos de 132 kV a conservar dependen de qué
+   parques se elijan, así que la lista de parques candidatos tiene que estar
+   definida antes de cerrar el recorte.
 3. Definás un protocolo de validación mínimo: comparar tensiones y flujos del
    subsistema convertido contra el caso PSS/E original, con tolerancias
    razonables, y qué elementos suelen perderse en la conversión (transformadores
@@ -200,14 +205,14 @@ Entregame el resultado como un plan de proyecto con checklist, no como código.
 
 Tarea específica de este módulo (según el programa oficial "Aprendizaje Profundo y
 Redes Neuronales"): entrenar un modelo de deep learning (LSTM, o una arquitectura
-con atención) que prediga la generación horaria a 24-72 hs de un grupo acotado de
-parques solares o eólicos (5 a 10). Los parques se eligen a nivel nacional por
-calidad de datos, no por estar en la región Centro, porque esa región tiene
-relativamente poca generación renovable; en el Módulo 4 se usan para simular qué
-pasaría si un parque con ese perfil se conectara en un nodo del subsistema.
+con atención) que prediga la generación horaria a 24-72 hs de 5 a 10 parques
+solares de Cuyo conectados al subsistema Centro + Cuyo del Módulo 2. Trabajar con
+una sola tecnología simplifica el modelo y el análisis de errores, y usar parques
+reales del subsistema permite que el Módulo 4 los vincule con nodos reales del
+modelo de red.
 
 Insumo principal: datos meteorológicos horarios de Open-Meteo (irradiancia,
-nubosidad, temperatura, viento a la altura de buje si está disponible). Variable
+nubosidad, temperatura, viento). Variable
 objetivo: generación horaria por central publicada por CAMMESA. Los embeddings de
 AlphaEarth son opcionales, solo como características estáticas de cada sitio si
 el tiempo alcanza.
@@ -232,13 +237,19 @@ Necesito que:
    alineación con la generación de CAMMESA,
    baseline simple (persistencia o modelo lineal), diseño y entrenamiento del
    modelo, interpretación, reflexión.
-2. Propongás el criterio de selección de los parques a nivel nacional
-   (tecnología, antigüedad del histórico, completitud de datos, diversidad de
-   recurso) y verifiqués la cobertura temporal real de los pronósticos
-   archivados de Open-Meteo para definir el período de entrenamiento.
+2. Propongás el criterio de selección de los parques solares de Cuyo
+   (antigüedad del histórico, completitud de datos, potencia instalada,
+   ubicación en distintos nodos del subsistema) y verifiqués la cobertura
+   temporal real de los pronósticos archivados de Open-Meteo para definir el
+   período de entrenamiento. La lista de parques candidatos tiene que estar
+   definida temprano, porque condiciona qué nodos de 132 kV conserva el recorte
+   de red del Módulo 2.
 3. Definás cómo tratar los problemas típicos de estos datos: curtailment o
    restricciones de despacho que bajan la generación sin causa meteorológica,
-   indisponibilidades, horas nocturnas en solar.
+   indisponibilidades, horas nocturnas. Proponé además cómo identificar y
+   registrar los episodios de generación recortada (generación real claramente
+   por debajo de la esperada con buen recurso solar), porque son evidencia de
+   congestión que el Módulo 4 puede usar para validar sus diagnósticos.
 4. Definás baselines y métricas (por ejemplo persistencia y error normalizado
    por potencia instalada) para que la mejora del modelo profundo sea medible.
 5. Sugerías un plan B de alcance reducido (un solo parque, horizonte más corto)
@@ -259,10 +270,12 @@ Entregame el resultado como un plan de proyecto con checklist, no como código.
 Tarea específica de este módulo (según el programa oficial "Inteligencia
 Artificial Generativa", Unidad 5: FastAPI, Docker + Kubernetes y protocolo MCP):
 construir un agente conversacional basado en un LLM (local vía Ollama/llama.cpp o
-por API) que, mediante un servidor MCP, consulte el subsistema regional del SADI
-en pandapower (Módulo 2) y el predictor de generación (Módulo 3), y responda en
-lenguaje natural preguntas como "¿puedo inyectar X MW en esta estación en el
-escenario de pico sin violar restricciones térmicas o de tensión?". Los
+por API) que, mediante un servidor MCP, consulte el subsistema Centro + Cuyo en
+pandapower (Módulo 2) y el predictor de generación de los parques solares de Cuyo
+(Módulo 3), y responda en lenguaje natural preguntas como "¿puedo inyectar X MW
+más en esta estación en el escenario de pico sin violar restricciones térmicas o
+de tensión?" o "¿qué margen de evacuación tiene la generación solar de esta
+zona?". Los
 escenarios son los estáticos de la base PSS/E (pico, resto, valle). Si la
 conversión del SADI no quedó validada, el plan B es una red de prueba IEEE con
 la misma arquitectura.
@@ -285,9 +298,11 @@ generativa. Necesito que:
    adicional, y consulta de la predicción de generación.
 3. Propongás el esquema de evaluación de la calidad generativa: criterios del
    LLM-as-judge o rúbrica humana, set de preguntas de prueba y cómo documentarlo.
-   Incluí como referencia externa la planilla de nodos y zonas con saturación de
-   CAMMESA: comparar el diagnóstico del agente con la clasificación oficial en
-   las estaciones del subsistema.
+   Incluí dos referencias externas para validar los diagnósticos: la planilla de
+   nodos y zonas con saturación de CAMMESA (comparar con la clasificación oficial
+   en las estaciones del subsistema) y los episodios de generación solar
+   recortada identificados en el Módulo 3 (verificar si el agente señala poco
+   margen en las zonas donde efectivamente hubo recortes).
 4. Identifiqués los riesgos de integración (latencia de un flujo de carga por
    consulta, no convergencia, formatos entre servicios) y el riesgo de
    sobreconfianza: las respuestas deben aclarar que son estudios estáticos sobre

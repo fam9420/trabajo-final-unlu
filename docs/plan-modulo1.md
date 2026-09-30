@@ -1,4 +1,8 @@
-# Plan Módulo 1 — Clasificador de Banda del Costo Marginal (MEM) — v2.0
+# Plan Módulo 1 — Clasificador de Banda del Costo Marginal (MEM) — v2.1
+
+v2.1: alcance del proyecto actualizado a subsistema **Centro + Cuyo** y M3 solo solar
+(Cuyo, parques conectados al subsistema). **No afecta el scope del M1** (sigue a nivel
+sistema nacional); solo cambia el contexto de los módulos 2-4.
 
 v2.0 conforme al AGENTS.md actualizado (programas oficiales UNLu + ~20 h de
 presupuesto). Cambios clave vs v1.0: **target = costo marginal operativo** (no el
@@ -22,7 +26,7 @@ Spike solo si el histórico tiene casos suficientes). Base para reuso en M3.
 - **Target**: `GET /pub-svc/public/especial/costoMarginal` → costo marginal operado hora a hora ($/MWh, con máquina marginal) + `detalleDemanda` con **demanda real y prevista horaria del SADI**. Verificado ✓
 - **Contexto regulatorio (no feature)**: `precioMercadoDef` (precio definitivo, hora 99, serie nacional única área `MERCADO`). Verificado ✓ — sirve para documentar regímenes regulatorios (muestra con precio administrado `PSMSR` plano vs CM variable). Guardar ambas series.
 - **Generación por tecnología horaria**: endpoint `generation-ws` / otro NEMO del catálogo — **PENDIENTE de verificación** (no estaba en el Swagger de pub-svc). Tarea 1.1.
-- **Clima**: Open-Meteo ERA5 horario — temperatura en **GBA / Córdoba / Rosario** (zonas de demanda del spec). (San Juan/radiación y Comodoro/viento quedan para M3.)
+- **Clima**: Open-Meteo ERA5 horario — temperatura en **GBA / Córdoba / Rosario** (zonas de demanda del spec). (Los puntos de los propios parques solares de Cuyo — irradiancia, nubosidad, temp, viento — quedan para M3; esa lista de parques debe definirse temprano porque condiciona el recorte de 132 kV del M2.)
 - **Calendario**: feriados AR con `holidays`.
 - Swagger: https://api.cammesa.com/pub-svc/swagger-ui.html · PDFs (Documentación API Web + Manual Margo) como referencia; Margo = plan B de backfill bulk.
 

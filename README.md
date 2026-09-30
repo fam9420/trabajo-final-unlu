@@ -5,9 +5,9 @@ Sistema construido módulo a módulo según los 4 cursos oficiales (Detalle y pr
 | Módulo | Curso oficial | Entregable | Estado |
 |---|---|---|---|
 | 1 | Introducción a la IA | Clasificador de banda del **costo marginal** horario del MEM (CAMMESA) + reflexión ética | 🚧 planeado |
-| 2 | Infraestructura Tecnológica para IA | Despliegue del clasificador: OpenTofu + Docker + K8s + CI/CD; en paralelo conversión PSS/E → pandapower del subsistema regional del SADI | ⏳ |
-| 3 | Aprendizaje Profundo y RNN | Predictor de generación de 5-10 parques solares/eólicos (LSTM/atención) con Open-Meteo (AlphaEarth opcional) | ⏳ |
-| 4 | IA Generativa | Agente conversacional (LLM) + servidor MCP sobre pandapower y el predictor M3, con evaluación LLM-as-judge | ⏳ |
+| 2 | Infraestructura Tecnológica para IA | Despliegue del clasificador: OpenTofu + Docker + K8s + CI/CD; en paralelo conversión PSS/E → pandapower del subsistema **Centro + Cuyo** (500/220 kV completos; 132 kV solo en zonas de parques) | ⏳ |
+| 3 | Aprendizaje Profundo y RNN | Predictor de generación de 5-10 **parques solares de Cuyo** conectados al subsistema (LSTM/atención), Open-Meteo + generación por central CAMMESA; AlphaEarth opcional | ⏳ |
+| 4 | IA Generativa | Agente conversacional (LLM) + servidor MCP sobre el subsistema Centro + Cuyo y el predictor de parques solares; validación contra nodos saturados + curtailment (M3); LLM-as-judge | ⏳ |
 
 ## Setup
 

@@ -46,8 +46,8 @@ Spike solo si el histórico tiene casos suficientes). Base para reuso en M3.
 - [x] 1.0 (0.5 h) `catalogoPublicaciones` → `docs/notas-fuentes-cammesa.md` (NEMO, granularidad, vigencia; identificar dónde vive la generación horaria)
 - [x] 1.1 (1 h) **Verificar acceso a la serie horaria de generación por tecnología** (generation-ws y alternativas del catálogo) + probe de profundidad histórica (CM, demanda, generación). Muestra 1 mes → parquet
   - Resultado: real-time solo "hoy" (5 min); histórico generación = adjuntos xls/wri de DESPACHO_GENERACION_COMBUSTIBLES (parser en 1.2, feature opcional); demanda histórica via detalleDemanda de CM (desde 2006); costoMarginal exige ventanas <5 días (loader fragmenta en bloques de 4)
-- [ ] 1.2 (1-1.5 h) Descarga de lo que la API dé (idealmente más de 24 meses para la clase Spike), con retry/rate-limit amable
-- [ ] 1.3 (1 h) Open-Meteo GBA/Córdoba/Rosario (en `common/`, reusable en M3)
+- [x] 1.2 Descarga completa 2024-10-01 -> 2026-09-29 (~337 s): CM MERCADO 728/729 dias x 24 h exactos (solo fallo el dia corrupto 2025-11-10), costo 0 -> 778.110 ARS/MWh (spikes ~13x mediana); DEMANDA 17.472 filas 0 nulos; PRECIO_DEF (contexto) confirma administracion (mediana 13.554, max 14.669 plano) + 9 dias corruptos del lado API (2024-10-01..09)
+- [x] 1.3 Open-Meteo GBA/Córdoba/Rosario en `common/` (1 GET, 17.520 filas × 24 h, 0 nulos; temp_gba_c/temp_cba_c/temp_ros_c)
 - [ ] 1.4 (1 h) Validación (gaps, duplicados, rangos) + loaders con tests sobre muestras congeladas (golden files)
 
 ### Fase 2 — Features, EDA y decisión de bandas (3-4 h)

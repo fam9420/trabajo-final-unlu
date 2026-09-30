@@ -69,6 +69,24 @@ Estructuras verificadas con muestras reales:
    histórica queda como trabajo futuro; para el spec alcanza la demanda de sistema.
 3. **Límite de rango**: costoMarginal exige ventanas < 5 días — ver sección pub-svc.
 
+## Descarga completa (tarea 1.2, 2026-09-30)
+
+Ventana 2024-10-01 → 2026-09-29 (~368×2 requests, 337 s totales con pausa):
+
+- **CM (MERCADO)**: 728/729 días × 24 h exactos, 0 nulos. Costo 0 → 778.110 $/MWh
+  (mediana 58.954) — **spikes reales ~13× la mediana**: la clase Spike es viable.
+- **Separación de zonas** observable en CM: `NOA NORTE`, `PAT. NOR/SUR CON AMEG`,
+  `PATAGONIA`, `RIO GALLEGOS`, `L/ESPERANZA` — eventos de congestión con precio
+  por zona; el target nivel sistema queda filtrando `MERCADO`.
+- **DEMANDA**: 17.472 filas (exacto), 0 nulos, rango 0-30.065 MW.
+- **PRECIO_DEF (contexto, no feature)**: mediana 13.554, max 14.669 $/MWh →
+  **confirmado precio sancionado administrado/plano** (ratio max/med ≈ 1.08 mientras
+  CM llega a 13×) → valida la decisión del spec de usar CM como target.
+  9 días corruptos del lado API al inicio (2024-10-01..09, "For input string"),
+  serie arranca 2024-10-10; para contexto es aceptable.
+- **Corrección de estimación**: por el límite <5 días, 24 meses ocupan ~184
+  bloques por serie (~368×2 GETs), no ~90 como estimado antes.
+
 ## Referencias
 
 - `Documentacion API Web.pdf` (reposado en el repo) — doc oficial v1.2

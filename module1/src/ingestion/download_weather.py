@@ -1,0 +1,40 @@
+"""Descarga temperatura de zonas de demanda (M1) -> parquet (task 1.3).
+
+Series en hora local America/Argentina/Buenos_Aires. Ejecutar:
+python -m module1.src.ingestion.download_weather [anio_inicio [anio_fin]]
+"""
+from __future__ import annotations
+
+import sys
+from datetime import date
+from pathlib import Path
+
+from common.weather.open_meteo import VAR_TEMP, ZONAS_DEMANDA, fetch_hourly_series
+
+OUT = Path("data/raw/weather")
+
+
+def main() -> None:
+    anio_inicio = int(sys.argv[1]) if len(sys.argv) > 1 else 2024
+    anio_fin = int(sys.argv[2]) if len(sys.argv) > 2 else anio_inicio + 1
+    desde = date(anio_inicio, 10, 1)
+    hasta = date(anio_fin, 9, 30)
+    print(f"Open-Meteo: {desde} -> {hasta}, puntos={list(ZONAS_DEMANDA)}, var={VAR_TEMP}")
+
+    df = fetch_hourly_series(ZONAS_DEMANDA, [VAR_TEMP], desde, hasta)
+
+    ren = {f"{z}_{VAR_TEMP}": f"temp_{z}_c" for z in ZONAS_DEMANDA}
+    df = df.rename(columns=ren)
+
+    OUT.mkdir(parents=True, exist_ok=True)
+    df.to_parquet(OUT / "temp_zonas_demanda.parquet", index=False)
+
+    cols = [c for c in df.columns if c.startswith("temp_")]
+    print(f"rows={len(df)} rango={df.timestamp.min()} -> {df.timestamp.max()}")
+    for c in cols:
+        nulos = df[c].isna().sum()
+        print(f"  {c}: min={df[c].min():.1f} max={df[c].max():.1f} nulos={nulos}")
+
+
+if __name__ == "__main__":
+    main()

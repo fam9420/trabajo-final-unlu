@@ -17,6 +17,10 @@ PAUSA_S = 0.6
 BACKOFFS = (0, 2, 8)
 
 
+class Http4xxError(RuntimeError):
+    """Error HTTP 4xx no recuperable (datos corruptos del lado API, rango invalido)."""
+
+
 class CammesaClient:
     """Cliente HTTP secuencial con backoff. Reutilizable entre loaders."""
 
@@ -26,7 +30,7 @@ class CammesaClient:
 
     def get(self, path: str, params: dict | None = None) -> dict | list:
         last_exc: Exception | None = None
-        for i, backoff in enumerate(BACKOFFS):
+        for backoff in BACKOFFS:
             if backoff:
                 time.sleep(backoff)
             try:
@@ -34,6 +38,8 @@ class CammesaClient:
                 if resp.status_code == 429 or resp.status_code >= 500:
                     last_exc = RuntimeError(f"HTTP {resp.status_code} en {path}")
                     continue
+                if resp.status_code >= 400:
+                    raise Http4xxError(f"HTTP {resp.status_code} en {path}: {resp.text[:200]}")
                 resp.raise_for_status()
                 time.sleep(PAUSA_S)
                 return resp.json()
@@ -94,7 +100,47 @@ def _dedupe_ultimo_version(df: pd.DataFrame, keys: list[str]) -> pd.DataFrame:
     return df.reset_index(drop=True)
 
 
-def fetch_costo_marginal(client: CammesaClient, desde: date, hasta: date) -> tuple[pd.DataFrame, pd.DataFrame]:
+def _iter_docs(client: CammesaClient, path: str, desde: date, hasta: date,
+               max_days: int = 4, skipped: list[date] | None = None):
+    """Itera documentos de una publicación especial en bloques de fechas.
+
+    Si un bloque falla con 4xx (dato corrupto del lado API - detectado
+    2025-11-10), reintenta día a día y registra los días que persisten en fallar.
+    """
+    for w_desde, w_hasta in date_chunks(desde, hasta, max_days=max_days):
+        try:
+            docs = client.get(path, params={"fechadesde": _iso(w_desde), "fechahasta": _iso(w_hasta)})
+            if isinstance(docs, dict) and docs.get("error_code"):
+                raise RuntimeError(f"API devolvio error: {dict(docs)}")
+            for doc in docs:
+                yield doc
+        except (Http4xxError, RuntimeError) as exc:
+            if "intervalo de fechas" in str(exc):
+                raise  # error semantico de rango: no tiene sentido el fallback diario
+            d = w_desde
+            while d <= w_hasta:
+                try:
+                    docs = client.get(path, params={"fechadesde": _iso(d), "fechahasta": _iso(d)})
+                    if isinstance(docs, dict) and docs.get("error_code"):
+                        raise RuntimeError(f"API devolvio error: {dict(docs)}")
+                    for doc in docs:
+                        yield doc
+                except (Http4xxError, RuntimeError):
+                    print(f"AVISO: dia {d} sin datos (error API persistente)", flush=True)
+                    if skipped is not None:
+                        skipped.append(d)
+                d += timedelta(days=1)
+
+
+def _horario_a_timestamp(df: pd.DataFrame) -> pd.DataFrame:
+    if df.empty:
+        return df
+    df["timestamp"] = pd.to_datetime(df["fecha"]) + pd.to_timedelta(df["hora"] - 1, unit="h")
+    df.drop(columns=["fecha", "hora"], inplace=True)
+    return df
+
+
+def fetch_costo_marginal(client: CammesaClient, desde: date, hasta: date, skipped: list[date] | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Devuelve (costo_marginal_horario, demanda_horaria).
 
     Fuente: pub-svc/public/especial/costoMarginal. Detalle por máquina marginal
@@ -103,40 +149,48 @@ def fetch_costo_marginal(client: CammesaClient, desde: date, hasta: date) -> tup
     """
     cm_rows: list[dict] = []
     dem_rows: list[dict] = []
-    for w_desde, w_hasta in date_chunks(desde, hasta, max_days=4):
-        docs = client.get(
-            "/pub-svc/public/especial/costoMarginal",
-            params={"fechadesde": _iso(w_desde), "fechahasta": _iso(w_hasta)},
-        )
-        if isinstance(docs, dict) and docs.get("error_code"):
-            raise RuntimeError(f"API devolvio error: {dict(docs)}")
-        for doc in docs:
-            fecha = _doc_fecha(doc)
-            version = doc.get("version", "")
-            for it in doc.get("detalle") or []:
-                cm_rows.append(
-                    {"fecha": fecha, "hora": it["hora"], "area": it.get("area", ""),
-                     "maquina": it.get("maquina", ""), "costo_marginal_ars_mwh": it.get("costo"),
-                     "version": str(version)}
-                )
-            for it in doc.get("detalleDemanda") or []:
-                dem_rows.append(
-                    {"fecha": fecha, "hora": it["hora"],
-                     "demanda_real_mw": it.get("demandaReal"),
-                     "demanda_prevista_mw": it.get("demandaPrevista"),
-                     "version": str(version)}
-                )
+    for doc in _iter_docs(client, "/pub-svc/public/especial/costoMarginal", desde, hasta, skipped=skipped):
+        fecha = _doc_fecha(doc)
+        version = str(doc.get("version", ""))
+        for it in doc.get("detalle") or []:
+            cm_rows.append(
+                {"fecha": fecha, "hora": it["hora"], "area": it.get("area", ""),
+                 "maquina": it.get("maquina", ""), "costo_marginal_ars_mwh": it.get("costo"),
+                 "version": version}
+            )
+        for it in doc.get("detalleDemanda") or []:
+            dem_rows.append(
+                {"fecha": fecha, "hora": it["hora"],
+                 "demanda_real_mw": it.get("demandaReal"),
+                 "demanda_prevista_mw": it.get("demandaPrevista"),
+                 "version": version}
+            )
 
-    cm = pd.DataFrame(cm_rows)
-    dem = pd.DataFrame(dem_rows)
-    for df in (cm, dem):
-        if df.empty:
-            continue
-        df["timestamp"] = pd.to_datetime(df["fecha"]) + pd.to_timedelta(df["hora"] - 1, unit="h")
-        df.drop(columns=["fecha", "hora"], inplace=True)
-
+    cm = _horario_a_timestamp(pd.DataFrame(cm_rows))
+    dem = _horario_a_timestamp(pd.DataFrame(dem_rows))
     cm = _dedupe_ultimo_version(cm, ["timestamp", "area", "maquina"])
     dem = _dedupe_ultimo_version(dem, ["timestamp"])
     cm = cm.sort_values(["timestamp", "area", "maquina"]).reset_index(drop=True)
     dem = dem.sort_values("timestamp").reset_index(drop=True)
     return cm, dem
+
+
+def fetch_precio_mercado_def(client: CammesaClient, desde: date, hasta: date, skipped: list[date] | None = None) -> pd.DataFrame:
+    """Precio definitivo horario (hora 99) - contexto de regímenes regulatorios.
+
+    Misma estructura que costoMarginal pero campo `precio`; serie nacional
+    (área MERCADO) salvo zonas separadas (ej. PATAGONIA).
+    """
+    rows: list[dict] = []
+    for doc in _iter_docs(client, "/pub-svc/public/especial/precioMercadoDef", desde, hasta, skipped=skipped):
+        fecha = _doc_fecha(doc)
+        version = str(doc.get("version", ""))
+        for it in doc.get("detalle") or []:
+            rows.append(
+                {"fecha": fecha, "hora": it["hora"], "area": it.get("area", ""),
+                 "maquina": it.get("maquina", ""), "precio_spot_ars_mwh": it.get("precio"),
+                 "version": version}
+            )
+    df = _horario_a_timestamp(pd.DataFrame(rows))
+    df = _dedupe_ultimo_version(df, ["timestamp", "area", "maquina"])
+    return df.sort_values(["timestamp", "area", "maquina"]).reset_index(drop=True)

@@ -1,0 +1,22 @@
+{
+ "target": "costo_marginal_ars_mwh",
+ "features": [
+  "hora",
+  "dia_semana",
+  "mes",
+  "es_fin_de_semana",
+  "feriado",
+  "demanda_prevista_mw",
+  "dem_real_lag24",
+  "dem_real_media168",
+  "cm_lag24",
+  "cm_lag168",
+  "temp_gba_c",
+  "temp_cba_c",
+  "temp_ros_c"
+ ],
+ "granularidad": "1h",
+ "zona": "MERCADO (nacional)",
+ "reanalysis": "Open-Meteo ERA5",
+ "nota": "gen. por tecnologia rezagada pendiente parser xls/wri"
+}

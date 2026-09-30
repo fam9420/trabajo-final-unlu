@@ -1,0 +1,38 @@
+{
+ "esquema_primario": "rolling_ex_ante",
+ "ventana_h": 720,
+ "min_periodos": 168,
+ "qs": [
+  0.33,
+  0.67,
+  0.95
+ ],
+ "clases": [
+  "Bajo",
+  "Medio",
+  "Alto",
+  "Spike"
+ ],
+ "criterio_spike": "p95 rolling (>=5% de casos en train; p99 descartado por escasez)",
+ "global_ref_train": {
+  "p33": 45275,
+  "p67": 75542,
+  "p95": 323566,
+  "p99": 353130
+ },
+ "periodo_calculo": "2024-10-08 -> 2026-06-30",
+ "holdout": "2026-07-01 -> 2026-09-29",
+ "calculado": "2026-09-30",
+ "balance_train_global": {
+  "Medio": 0.304,
+  "Bajo": 0.3035,
+  "Alto": 0.2865,
+  "Spike": 0.1061
+ },
+ "balance_ult12m_global": {
+  "Bajo": 0.3293,
+  "Medio": 0.3025,
+  "Alto": 0.2666,
+  "Spike": 0.1015
+ }
+}

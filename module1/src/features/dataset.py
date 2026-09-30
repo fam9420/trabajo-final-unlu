@@ -1,0 +1,105 @@
+"""Construcción del dataset M1: target (CM MERCADO) + features del spec.
+
+Reglas anti-leakage: solo features conocidas ex-ante en el timestamp t:
+- CM rezagado t-24 / t-168 (es el dato sancionado del dia anterior / semana anterior)
+- demanda_prevista de la MISMA hora (predespacho, publicado ex-ante)
+- demanda real SOLO rezagada (t-24; media movil 168 h terminando en t-24)
+- calendario con feriados AR (lib holidays)
+- temperaturas de zonas de demanda (nivel t; en entrenamiento es reanalysis
+  ERA5, en operacion seria forecast -- mismas columnas, ver docs/decisiones-m1.md)
+
+La generacion por tecnologia rezagada queda fuera por ahora (parser xls/wri
+pendiente, ver notas-fuentes); el schema queda preparado para sumarla en 1.2-bis.
+
+Gaps: interpolacion lineal solo para huecos <= 3 h (los 40 h faltantes CH de
+JJJA y el dia corrupto 2025-11-10 quedan NaN y esas filas se descartan).
+"""
+from __future__ import annotations
+
+from datetime import date
+from pathlib import Path
+
+import holidays as holidays_ar
+import pandas as pd
+
+RAW_CM = Path("data/raw/cammesa")
+RAW_WX = Path("data/raw/weather")
+
+
+def cargar_y_alinear(desde: date | None = None, hasta: date | None = None) -> pd.DataFrame:
+    """Merge horario: CM MERCADO (target), demanda SADI, temperaturas 3 zonas."""
+    cm = pd.read_parquet(RAW_CM / "costo_marginal_operado.parquet")
+    dem = pd.read_parquet(RAW_CM / "demanda_sadi_horaria.parquet")
+    wx = pd.read_parquet(RAW_WX / "temp_zonas_demanda.parquet")
+
+    cm = cm[cm.area == "MERCADO"][["timestamp", "costo_marginal_ars_mwh"]]
+    base = (
+        cm.merge(dem.drop(columns=["version"]), on="timestamp", how="outer")
+        .merge(wx, on="timestamp", how="outer")
+        .sort_values("timestamp")
+        .reset_index(drop=True)
+    )
+
+    idx = pd.date_range(base.timestamp.min(), base.timestamp.max(), freq="h")
+    base = base.set_index("timestamp").reindex(idx)
+    base.index.name = "timestamp"
+
+    # interpolation solo en huecos cortos: limit=3 evita "rellenar" el dia corrupto
+    base["costo_marginal_ars_mwh"] = base["costo_marginal_ars_mwh"].interpolate("time", limit=3)
+    for c in ("demanda_real_mw", "demanda_prevista_mw", "temp_gba_c", "temp_cba_c", "temp_ros_c"):
+        base[c] = base[c].interpolate("time", limit=3)
+
+    if desde is not None:
+        base = base[base.index >= pd.Timestamp(desde)]
+    if hasta is not None:
+        base = base[base.index <= pd.Timestamp(f"{hasta} 23:59:59")]
+    return base.reset_index()
+
+
+def add_calendario(df: pd.DataFrame) -> pd.DataFrame:
+    """hora, dow, mes, es_fin_de_semana, feriado (calendario AR nacional)."""
+    ts = df["timestamp"]
+    feriados = holidays_ar.country_holidays("AR", years=range(ts.dt.year.min(), ts.dt.year.max() + 2))
+    df = df.assign(
+        hora=ts.dt.hour,
+        dia_semana=ts.dt.dayofweek,  # 0=lunes
+        mes=ts.dt.month,
+        es_fin_de_semana=(ts.dt.dayofweek >= 5).astype("int8"),
+        feriado=ts.dt.date.map(lambda d: int(d in feriados)).astype("int8"),
+    )
+    return df
+
+
+def add_lags(df: pd.DataFrame) -> pd.DataFrame:
+    """Lags del spec (Weron/Lago) + demanda movil previa (ex-ante)."""
+    costo_col = "costo_marginal_ars_mwh"
+    df = df.assign(
+        cm_lag24=df[costo_col].shift(24),
+        cm_lag168=df[costo_col].shift(168),
+        dem_real_lag24=df["demanda_real_mw"].shift(24),
+        dem_real_media168=df["demanda_real_mw"].shift(24).rolling(168, min_periods=72).mean(),
+    )
+    return df
+
+
+FEATURES_BASE = [
+    # calendario
+    "hora", "dia_semana", "mes", "es_fin_de_semana", "feriado",
+    # demanda (ex-ante / rezagada)
+    "demanda_prevista_mw", "dem_real_lag24", "dem_real_media168",
+    # CM rezagado
+    "cm_lag24", "cm_lag168",
+    # clima zonas de demanda
+    "temp_gba_c", "temp_cba_c", "temp_ros_c",
+]
+TARGET = "costo_marginal_ars_mwh"
+
+
+def construir(desde: date | None = None, hasta: date | None = None) -> tuple[pd.DataFrame, list[str]]:
+    """Dataset horario alineado con features; drop filas sin target/feature ex-ante."""
+    df = cargar_y_alinear(desde, hasta)
+    df = add_calendario(df)
+    df = add_lags(df)
+    cols_necesarias = [TARGET, "demanda_prevista_mw", *FEATURES_BASE]
+    df = df.dropna(subset=cols_necesarias).reset_index(drop=True)
+    return df[["timestamp", TARGET, *FEATURES_BASE]], list(FEATURES_BASE)

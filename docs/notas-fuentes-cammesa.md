@@ -68,6 +68,13 @@ Estructuras verificadas con muestras reales:
    del costoMarginal (SADI total, verificada desde 2006). La demanda por región
    histórica queda como trabajo futuro; para el spec alcanza la demanda de sistema.
 3. **Límite de rango**: costoMarginal exige ventanas < 5 días — ver sección pub-svc.
+4. **Timing de publicación** (probe reproducible en
+   `module1/src/ingestion/probes.py::probe_timing_publicaciones`, 2026-09-30):
+   `costoMarginal` fecha D → publicado **D+1 ~02:00-02:50**; `precioMercadoPD`
+   (programación diaria) fecha D → publicado **D ~02:13**; `INFORME_OPERATIVO`
+   fecha D → publicado D+1 ~10:00. Consecuencia (decisiones-m1.md §2bis): marco
+   day-of — emisión ~03:00 de D para las 24 h de D; lags same-hour t-24
+   disponibles; `demanda_prevista` del día D publicada (PD 02:13).
 
 ## Descarga completa (tarea 1.2, 2026-09-30)
 

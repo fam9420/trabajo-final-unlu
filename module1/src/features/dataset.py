@@ -1,18 +1,26 @@
 """Construcción del dataset M1: target (CM MERCADO) + features del spec.
 
-Reglas anti-leakage: solo features conocidas ex-ante en el timestamp t:
-- CM rezagado t-24 / t-168 (es el dato sancionado del dia anterior / semana anterior)
-- demanda_prevista de la MISMA hora (predespacho, publicado ex-ante)
-- demanda real SOLO rezagada (t-24; media movil 168 h terminando en t-24)
+Marco temporal (ver docs/decisiones-m1.md §2bis, evidencia en notas-fuentes):
+**emisión a las ~03:00 del día operativo D, prediciendo las 24 horas de D**
+(horizonte 0-21 h), con datos publicados: CM hasta D-1 23:00 (publica ~02:00-03:00
+de D) y PD del día D (publica ~02:13 de D).
+
+Reglas anti-leakage derivadas del marco (todo disponible a las 03:00 de D):
+- CM rezagado t-24 / t-168 (misma hora del día anterior = último publicado)
+- demanda_prevista de la MISMA hora (programación diaria de D, publica 02:13;
+  caveat: el valor archivado puede ser la última reprogramación del día)
+- demanda real SOLO rezagada (t-24; media móvil 168 h terminando en t-24)
 - calendario con feriados AR (lib holidays)
-- temperaturas de zonas de demanda (nivel t; en entrenamiento es reanalysis
-  ERA5, en operacion seria forecast -- mismas columnas, ver docs/decisiones-m1.md)
+- temperaturas de zonas de demanda (nivel t; ERA5 reanalysis en entrenamiento,
+  forecast en operación -- mismas columnas, ver decisiones-m1.md)
 
-La generacion por tecnologia rezagada queda fuera por ahora (parser xls/wri
-pendiente, ver notas-fuentes); el schema queda preparado para sumarla en 1.2-bis.
+Rezagos relativos (RF no extrapola; hold-out 2026 está por encima del rango
+de entrenamiento): cm_lag*_rel contra la mediana rolling 720 h que TERMINA en
+t-24 (todo publicado), y banda_lag24 (banda de t-24 según su propia ventana).
+Absolutos mantenidos para comparación en el reporte.
 
-Gaps: interpolacion lineal solo para huecos <= 3 h (los 40 h faltantes CH de
-JJJA y el dia corrupto 2025-11-10 quedan NaN y esas filas se descartan).
+Gaps: interpolación lineal solo en huecos <= 3 h; el día corrupto 2025-11-10
+queda NaN y esas filas se descartan.
 """
 from __future__ import annotations
 
@@ -21,6 +29,8 @@ from pathlib import Path
 
 import holidays as holidays_ar
 import pandas as pd
+
+from module1.src.features.labels import aplicar_bandas_rolling
 
 RAW_CM = Path("data/raw/cammesa")
 RAW_WX = Path("data/raw/weather")
@@ -71,13 +81,20 @@ def add_calendario(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def add_lags(df: pd.DataFrame) -> pd.DataFrame:
-    """Lags del spec (Weron/Lago) + demanda movil previa (ex-ante)."""
-    costo_col = "costo_marginal_ars_mwh"
+    """Lags del spec (Weron/Lago) + relativos, todos publicados a las 03:00 de D."""
+    cm = df["costo_marginal_ars_mwh"]
+    dem = df["demanda_real_mw"]
+    # mediana del régimen previo: ventana 720 h TERMINANDO en t-24 (último publicado)
+    mediana_previa = cm.shift(24).rolling(720, min_periods=168).median().replace(0, pd.NA)
+    banda = aplicar_bandas_rolling(df)  # etiqueta de cada hora (feature: la de t-24)
     df = df.assign(
-        cm_lag24=df[costo_col].shift(24),
-        cm_lag168=df[costo_col].shift(168),
-        dem_real_lag24=df["demanda_real_mw"].shift(24),
-        dem_real_media168=df["demanda_real_mw"].shift(24).rolling(168, min_periods=72).mean(),
+        cm_lag24=cm.shift(24),
+        cm_lag168=cm.shift(168),
+        dem_real_lag24=dem.shift(24),
+        dem_real_media168=dem.shift(24).rolling(168, min_periods=72).mean(),
+        cm_lag24_rel=cm.shift(24) / mediana_previa,
+        cm_lag168_rel=cm.shift(168) / mediana_previa,
+        banda_lag24=banda.shift(24),
     )
     return df
 
@@ -85,9 +102,10 @@ def add_lags(df: pd.DataFrame) -> pd.DataFrame:
 FEATURES_BASE = [
     # calendario
     "hora", "dia_semana", "mes", "es_fin_de_semana", "feriado",
-    # demanda (ex-ante / rezagada)
+    # demanda (programada del día D + rezagadas publicadas)
     "demanda_prevista_mw", "dem_real_lag24", "dem_real_media168",
-    # CM rezagado
+    # CM rezagado: relativos (primarios, misma escala que el target) y absolutos (referencia)
+    "cm_lag24_rel", "cm_lag168_rel", "banda_lag24",
     "cm_lag24", "cm_lag168",
     # clima zonas de demanda
     "temp_gba_c", "temp_cba_c", "temp_ros_c",

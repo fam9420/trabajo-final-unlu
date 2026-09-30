@@ -24,10 +24,10 @@
  "holdout": "2026-07-01 -> 2026-09-29",
  "calculado": "2026-09-30",
  "balance_train_global": {
-  "Medio": 0.304,
-  "Bajo": 0.3035,
-  "Alto": 0.2865,
-  "Spike": 0.1061
+  "Medio": 0.3044,
+  "Bajo": 0.3033,
+  "Alto": 0.2847,
+  "Spike": 0.1077
  },
  "balance_ult12m_global": {
   "Bajo": 0.3293,

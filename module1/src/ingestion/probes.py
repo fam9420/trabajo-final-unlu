@@ -56,11 +56,35 @@ def probe_generacion_documentos(client: CammesaClient) -> None:
         print(f"  titulo={doc.get('titulo')!r} adjuntos={nombres[:3]}")
 
 
+def probe_timing_publicaciones(client: CammesaClient) -> None:
+    """Evidencia del marco temporal (ver decisiones-m1.md §2bis):
+    cuando se publica cada cosa respecto de su fecha de operacion."""
+    casos = [
+        ("costoMarginal (CM operado)", "/pub-svc/public/especial/costoMarginal"),
+        ("precioMercadoPD (prog. diaria)", "/pub-svc/public/especial/precioMercadoPD"),
+    ]
+    for nombre, path in casos:
+        docs = client.get(path, params={
+            "fechadesde": "2025-09-05T00:00:00.000-03:00",
+            "fechahasta": "2025-09-05T23:59:59.000-03:00",
+        })
+        for d in docs if isinstance(docs, list) else []:
+            print(f"[{nombre}] fecha={d.get('fecha')} version={d.get('version')}")
+    resp = client.get("/pub-svc/public/findDocumentosByNemoRango", params={
+        "nemo": "INFORME_OPERATIVO",
+        "fechadesde": "2025-09-04T00:00:00.000-03:00",
+        "fechahasta": "2025-09-06T23:59:59.000-03:00",
+    })
+    for d in resp if isinstance(resp, list) else []:
+        print(f"[INFORME_OPERATIVO] version={d.get('version')}")
+
+
 def main() -> None:
     client = CammesaClient()
     probe_profundidad_cm(client)
     probe_demanda_region_historica(client)
     probe_generacion_documentos(client)
+    probe_timing_publicaciones(client)
 
 
 if __name__ == "__main__":

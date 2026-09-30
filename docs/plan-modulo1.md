@@ -39,7 +39,7 @@ Spike solo si el histórico tiene casos suficientes). Base para reuso en M3.
 - [x] 0.2 Estructura + pyproject + venv (Python 3.11) + editable install + commit inicial
 
 ### Fase 1 — Ingesta (4-5 h)
-- [ ] 1.0 (0.5 h) `catalogoPublicaciones` → `docs/notas-fuentes-cammesa.md` (NEMO, granularidad, vigencia; identificar dónde vive la generación horaria)
+- [x] 1.0 (0.5 h) `catalogoPublicaciones` → `docs/notas-fuentes-cammesa.md` (NEMO, granularidad, vigencia; identificar dónde vive la generación horaria)
 - [ ] 1.1 (1 h) **Verificar acceso a la serie horaria de generación por tecnología** (generation-ws y alternativas del catálogo) + probe de profundidad histórica (CM, demanda, generación). Muestra 1 mes → parquet
 - [ ] 1.2 (1-1.5 h) Descarga de lo que la API dé (idealmente más de 24 meses para la clase Spike), con retry/rate-limit amable
 - [ ] 1.3 (1 h) Open-Meteo GBA/Córdoba/Rosario (en `common/`, reusable en M3)

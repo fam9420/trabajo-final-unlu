@@ -125,14 +125,29 @@ cm_lag24, cm_lag168, temp_gba_c, temp_cba_c, temp_ros_c`
   y traders; el costo marginal no determina la factura de usuarios residenciales
   (tarifa plana) — la banda sirve como señal operativa, no como precio de consumo.
 
-## 6) Pendientes de decisión (antes de Fase 3)
+## 6) Decisiones resueltas post-revisión (2026-09-30)
 
-1. **Extensión de la ventana** (2017-2026 o 2019-2026 en vez de 2024-2026):
-   hay 20 años de target disponibles y la descarga cuesta ~20-30 min. Con las
-   bandas rolling absorbiendo la deriva, sumaría años hidrológicos distintos
-   (limitación que hoy queda documentada). Riesgo: regímenes regulatorios muy
-   distintos (2017-2019 previos a la crisis) podrían cambiar el comportamiento
-   del CM. Decisión a justificar, no obligatoria.
-2. **Lectura absoluta en USD/MWh** para `global_ref_train` con tipo de cambio
-   oficial BCRA (dato público): haría los umbrales absolutos comparables entre
-   años. Requiere fuente de serie cambiaria (API BCRA con registro).
+1. **Ventana extendida a 2019-10 → 2026-09 (~7 años)**: con bandas rolling +
+   features relativos absorbiendo la deriva, suman ~5 ciclos hidrológicos
+   (antes: 1). Verificación: balance de bandas por año estable 2020-2026
+   (Bajo 29-37% · Medio 26-32% · Alto 24-31% · Spike 4-11%) a través de
+   medianas de era 15k → 300k $/MWh. 2019 es parcial (warm-up) y sesgado a
+   Bajo — esperable, documentado. Alternativa 2017 descartada: incluye
+   regímenes pre-crisis con posible comportamiento distinto del CM.
+2. **global_ref_train se mantiene en ARS nominales** (sin conversión BCRA):
+   la comparabilidad absoluta entre años queda como limitación documentada;
+   el target rolling es comparable entre regímenes, que es lo que el modelo usa.
+
+## 7) Calidad de datos encontrada al extender (añadida a §5)
+
+- 2 registros de demanda real ~16,8 GW (2020-08-10 01:00, 2021-10-08 16:00) —
+  absurdos vs prevista normal (12-14 GW) → saneados a NaN (pipeline: valores
+  fuera de rango plausible → NaN → interpolate ≤3 h / drop).
+- 551 h con demanda real = 0 (patrón sistemático 2019-2022, ~13-25/mes) y 120 h
+  de prevista = 0 — demanda 0 del SADI entero es imposible → mismo saneo.
+  CM = 0 SÍ es legítimo (646 h en train: hora con unidad no térmica marginal).
+- 5 días CM corruptos del lado API (2019-11-21, 2019-11-28, 2024-02-01/02/06,
+  + 2025-11-10 ya conocido) y 39 días de PRECIO_DEF (2024-09 completo +
+  2024-10-01..09) → quedan como gap (24 h > límite de interpolación).
+- Balance train (2019-10-08 → 2026-06-30): Bajo ~30% · Medio ~30% · Alto 28,7%
+  · Spike 9,0%.

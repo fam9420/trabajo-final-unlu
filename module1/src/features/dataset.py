@@ -54,7 +54,22 @@ def cargar_y_alinear(desde: date | None = None, hasta: date | None = None) -> pd
     base = base.set_index("timestamp").reindex(idx)
     base.index.name = "timestamp"
 
-    # interpolation solo en huecos cortos: limit=3 evita "rellenar" el dia corrupto
+    # saneo de valores físicamente implausibles (hallados al extender a 2019):
+    # 2 registros de demanda ~16,8 GW (2020-08-10, 2021-10-08) y 551 h de demanda
+    # real = 0 (patrón sistemático 2019-2022, SADI entero con demanda 0 es
+    # imposible) + 120 h de prevista = 0 -> NaN. CM = 0 SI es legítimo (hora con
+    # unidad no térmica marginal) y se conserva.
+    plausible = {
+        "demanda_real_mw": (0, 50_000),
+        "demanda_prevista_mw": (0, 50_000),
+        "temp_gba_c": (-15, 50),
+        "temp_cba_c": (-15, 50),
+        "temp_ros_c": (-15, 50),
+    }
+    for c, (lo, hi) in plausible.items():
+        base.loc[(base[c] <= lo) | (base[c] > hi), c] = pd.NA
+
+    # interpolación solo en huecos cortos: limit=3 evita "rellenar" días corruptos
     base["costo_marginal_ars_mwh"] = base["costo_marginal_ars_mwh"].interpolate("time", limit=3)
     for c in ("demanda_real_mw", "demanda_prevista_mw", "temp_gba_c", "temp_cba_c", "temp_ros_c"):
         base[c] = base[c].interpolate("time", limit=3)

@@ -140,6 +140,28 @@ def _horario_a_timestamp(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+def _cm_doc_rows(doc: dict) -> tuple[list[dict], list[dict]]:
+    """Fila desestructuradas de un doc costoMarginal: (cm_rows, dem_rows)."""
+    fecha = _doc_fecha(doc)
+    version = str(doc.get("version", ""))
+    cm_rows: list[dict] = []
+    dem_rows: list[dict] = []
+    for it in doc.get("detalle") or []:
+        cm_rows.append(
+            {"fecha": fecha, "hora": it["hora"], "area": it.get("area", ""),
+             "maquina": it.get("maquina", ""), "costo_marginal_ars_mwh": it.get("costo"),
+             "version": version}
+        )
+    for it in doc.get("detalleDemanda") or []:
+        dem_rows.append(
+            {"fecha": fecha, "hora": it["hora"],
+             "demanda_real_mw": it.get("demandaReal"),
+             "demanda_prevista_mw": it.get("demandaPrevista"),
+             "version": version}
+        )
+    return cm_rows, dem_rows
+
+
 def fetch_costo_marginal(client: CammesaClient, desde: date, hasta: date, skipped: list[date] | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Devuelve (costo_marginal_horario, demanda_horaria).
 
@@ -150,21 +172,9 @@ def fetch_costo_marginal(client: CammesaClient, desde: date, hasta: date, skippe
     cm_rows: list[dict] = []
     dem_rows: list[dict] = []
     for doc in _iter_docs(client, "/pub-svc/public/especial/costoMarginal", desde, hasta, skipped=skipped):
-        fecha = _doc_fecha(doc)
-        version = str(doc.get("version", ""))
-        for it in doc.get("detalle") or []:
-            cm_rows.append(
-                {"fecha": fecha, "hora": it["hora"], "area": it.get("area", ""),
-                 "maquina": it.get("maquina", ""), "costo_marginal_ars_mwh": it.get("costo"),
-                 "version": version}
-            )
-        for it in doc.get("detalleDemanda") or []:
-            dem_rows.append(
-                {"fecha": fecha, "hora": it["hora"],
-                 "demanda_real_mw": it.get("demandaReal"),
-                 "demanda_prevista_mw": it.get("demandaPrevista"),
-                 "version": version}
-            )
+        r_cm, r_dem = _cm_doc_rows(doc)
+        cm_rows.extend(r_cm)
+        dem_rows.extend(r_dem)
 
     cm = _horario_a_timestamp(pd.DataFrame(cm_rows))
     dem = _horario_a_timestamp(pd.DataFrame(dem_rows))
@@ -183,14 +193,21 @@ def fetch_precio_mercado_def(client: CammesaClient, desde: date, hasta: date, sk
     """
     rows: list[dict] = []
     for doc in _iter_docs(client, "/pub-svc/public/especial/precioMercadoDef", desde, hasta, skipped=skipped):
-        fecha = _doc_fecha(doc)
-        version = str(doc.get("version", ""))
-        for it in doc.get("detalle") or []:
-            rows.append(
-                {"fecha": fecha, "hora": it["hora"], "area": it.get("area", ""),
-                 "maquina": it.get("maquina", ""), "precio_spot_ars_mwh": it.get("precio"),
-                 "version": version}
-            )
+        rows.extend(_def_doc_rows(doc))
     df = _horario_a_timestamp(pd.DataFrame(rows))
     df = _dedupe_ultimo_version(df, ["timestamp", "area", "maquina"])
     return df.sort_values(["timestamp", "area", "maquina"]).reset_index(drop=True)
+
+
+def _def_doc_rows(doc: dict) -> list[dict]:
+    """Filas de un doc precioMercadoDef."""
+    fecha = _doc_fecha(doc)
+    version = str(doc.get("version", ""))
+    rows: list[dict] = []
+    for it in doc.get("detalle") or []:
+        rows.append(
+            {"fecha": fecha, "hora": it["hora"], "area": it.get("area", ""),
+             "maquina": it.get("maquina", ""), "precio_spot_ars_mwh": it.get("precio"),
+             "version": version}
+        )
+    return rows

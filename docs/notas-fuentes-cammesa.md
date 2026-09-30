@@ -32,9 +32,18 @@ Sin OAuth. Profundidad histórica por NEMO según `catalogoPublicaciones`:
 
 Estructuras verificadas con muestras reales:
 - `precioMercadoDef?fechadesde=F1&fechahasta=F2` (ISO con offset -03:00): 1 doc/día, hora 99,
-  serie nacional (área `MERCADO`), ítems {hora 1-24, area, maquina, precio}. Publish D+1.
-- `costoMarginal?fechadesde=F1&fechahasta=F2` (requiere fechahasta): detalle por
-  {hora, area, maquina, costo} + `detalleDemanda` {hora, minuto, demandaReal, demandaPrevista}.
+  serie nacional (área `MERCADO`), ítems {hora 1-24, area, maquina, precio}. Published D+1.
+- `costoMarginal?fechadesde=F1&fechahasta=F2`: detalle por {hora, area, maquina, costo}
+  + `detalleDemanda` {hora, minuto, demandaReal, demandaPrevista}.
+- **Limitación no documentada**: costoMarginal rechaza rangos ≥ 5 días
+  ("El intervalo de fechas debe ser menor a 5 dias") → los loaders fragmentan en
+  bloques de 4 días (`date_chunks`), 1 request c/mes de 24 meses ≈ ~90 requests.
+- **Áreas**: el costo marginal trae área `MERCADO` (nacional) y a veces `PATAGONIA`
+  (zona de precio separada). El target nivel sistema se filtra por `MERCADO`.
+- **Probe de profundidad ✓**: 2006-04-16/17 retornan datos completos (24h CM + demanda),
+  costo ~45 $/MWh de la época → 20 años de target disponibles.
+- Muestra de prueba 2025-08 descargada: 744 h demanda (0 nulos), CM 802 filas
+  (0 nulos), costo min/med/max = 0 / 104.437 / 205.785 $/MWh, 74 máquinas marginales.
 
 ## demanda-svc — Demanda y Generación (`/demanda-svc/...`)
 
@@ -45,17 +54,20 @@ Estructuras verificadas con muestras reales:
 - `demanda/EmbalsesyCuencas` → caudales entrante/turbinado/vertido, cotas (stretch hidro)
 - `demanda/EstacionesTransformadoras`, `TensionesNominales`, `IntercambioCorredoresGeo` (GeoJSON) → útiles para M2/M4
 
-## Decisiones abiertas (→ tarea 1.1)
+## Resultados de probes (tarea 1.1, 2026-09-30)
 
-1. **Generación horaria histórica por tecnología**: probar filtros de fecha del endpoint
-   real-time (probablemente no), y si no, plan B: parsear adjuntos de
-   `DESPACHO_GENERACION_COMBUSTIBLES` (machine-level por día desde 2002) o
-   `PARTE_POST_OPERATIVO_UNIF`/`INFORME_OPERATIVO`.
-2. Demanda horaria: `detalleDemanda` de costoMarginal (verificada) vs endpoints de
-   demanda-svc (probar rango de fechas para el histórico por región).
-3. Granularidad de la generación: el spec da térmica/hidráulica/nuclear/**renovable
-   agregada** — sin corte eólica/solar → tratar "renovable" como feature única y
-   documentar limitación (el corte eólica/solar es de M3, que usa generación por central).
+1. **Generación horaria histórica por tecnología**: el endpoint real-time
+   (`ObtieneGeneracioEnergiaPorRegion`) solo devuelve el día corriente en intervalos
+   de 5 min. La ruta documental `DESPACHO_GENERACION_COMBUSTIBLES` SÍ existe
+   (docs diarios con adjuntos `RPF*.xls`, `dc*.wri`, `dt*.wri`) → requiere parser
+   de formatos legacy → tarea en 1.2. **M1 arranca sin features de generación**
+   (baseline CM + demanda + clima se sostiene solo); se reincorporan cuando el
+   parser esté listo.
+2. **Demanda horaria por región**: `demanda-svc ...ByFecha` NO devuelve datos
+   históricos (probado 2015/2020: vacío) → demanda histórica = `detalleDemanda`
+   del costoMarginal (SADI total, verificada desde 2006). La demanda por región
+   histórica queda como trabajo futuro; para el spec alcanza la demanda de sistema.
+3. **Límite de rango**: costoMarginal exige ventanas < 5 días — ver sección pub-svc.
 
 ## Referencias
 

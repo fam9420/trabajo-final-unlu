@@ -40,7 +40,8 @@ Spike solo si el histórico tiene casos suficientes). Base para reuso en M3.
 
 ### Fase 1 — Ingesta (4-5 h)
 - [x] 1.0 (0.5 h) `catalogoPublicaciones` → `docs/notas-fuentes-cammesa.md` (NEMO, granularidad, vigencia; identificar dónde vive la generación horaria)
-- [ ] 1.1 (1 h) **Verificar acceso a la serie horaria de generación por tecnología** (generation-ws y alternativas del catálogo) + probe de profundidad histórica (CM, demanda, generación). Muestra 1 mes → parquet
+- [x] 1.1 (1 h) **Verificar acceso a la serie horaria de generación por tecnología** (generation-ws y alternativas del catálogo) + probe de profundidad histórica (CM, demanda, generación). Muestra 1 mes → parquet
+  - Resultado: real-time solo "hoy" (5 min); histórico generación = adjuntos xls/wri de DESPACHO_GENERACION_COMBUSTIBLES (parser en 1.2, feature opcional); demanda histórica via detalleDemanda de CM (desde 2006); costoMarginal exige ventanas <5 días (loader fragmenta en bloques de 4)
 - [ ] 1.2 (1-1.5 h) Descarga de lo que la API dé (idealmente más de 24 meses para la clase Spike), con retry/rate-limit amable
 - [ ] 1.3 (1 h) Open-Meteo GBA/Córdoba/Rosario (en `common/`, reusable en M3)
 - [ ] 1.4 (1 h) Validación (gaps, duplicados, rangos) + loaders con tests sobre muestras congeladas (golden files)

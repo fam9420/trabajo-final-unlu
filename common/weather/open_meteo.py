@@ -1,17 +1,26 @@
-"""Fetch de clima horario desde la API historica de Open-Meteo (ERA5).
+"""Fetch de clima horario desde Open-Meteo.
 
-Gratis sin API key para uso no comercial. Reutilizable entre M1 (temperatura de
-zonas de demanda) y M3 (variables de los propios parques).
+Dos fuentes (reutilizables entre M1 y M3):
+- `archive` (reanálisis ERA5, observado retroactivo): archive-api.../v1/archive
+- `forecast` (pronóstico archivado, lo que se pronosticaba ese día — histórico
+  desde ~2017): historical-forecast-api.open-meteo.com/v1/forecast
+
+Para cualquier pipeline que después se sirva con pronósticos (M1 en operación,
+M3), entrenar con la fuente `forecast` evita el train-serve skew del spec.
+Gratis sin API key para uso no comercial.
 Docs: https://open-meteo.com/en/docs/historical-weather-api
+Docs: https://open-meteo.com/en/docs/historical-forecast-api
 """
 from __future__ import annotations
 
 from datetime import date
+from pathlib import Path
 
 import httpx
 import pandas as pd
 
 ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
+FORECAST_URL = "https://historical-forecast-api.open-meteo.com/v1/forecast"
 TIMEZONE_AR = "America/Argentina/Buenos_Aires"
 PAUSA_S = 0.6
 BACKOFFS = (0, 2, 8)
@@ -26,7 +35,7 @@ ZONAS_DEMANDA = {
 VAR_TEMP = "temperature_2m"
 
 
-def _get_json(params: dict) -> dict | list:
+def _get_json(url: str, params: dict) -> dict | list:
     last_exc: Exception | None = None
     with httpx.Client(timeout=60.0) as client:
         for backoff in BACKOFFS:
@@ -34,7 +43,7 @@ def _get_json(params: dict) -> dict | list:
                 import time
                 time.sleep(backoff)
             try:
-                resp = client.get(ARCHIVE_URL, params=params)
+                resp = client.get(url, params=params)
                 if resp.status_code == 429 or resp.status_code >= 500:
                     last_exc = RuntimeError(f"HTTP {resp.status_code}")
                     continue
@@ -51,11 +60,15 @@ def fetch_hourly_series(
     variables: list[str],
     desde: date,
     hasta: date,
+    fuente: str = "reanalysis",
 ) -> pd.DataFrame:
     """Devuelve wide: timestamp + {nombre}_{variable} por punto de `puntos`.
 
-    1 solo request por los N puntos (coordenadas separadas por coma).
+    fuente: 'reanalysis' (ERA5 observado) o 'forecast' (pronóstico archivado,
+    lo que el modelo numérico pronosticaba ese día). 1 solo request por los N
+    puntos; para ventanas largas el caller puede fragmentar por año.
     """
+    url = FORECAST_URL if fuente == "forecast" else ARCHIVE_URL
     vars_param = ",".join(variables)
     lats = ",".join(str(round(lat, 4)) for lat, _ in puntos.values())
     lons = ",".join(str(round(lon, 4)) for _, lon in puntos.values())
@@ -68,7 +81,7 @@ def fetch_hourly_series(
         "timezone": TIMEZONE_AR,
         "cell_selection": "land",
     }
-    payload = _get_json(params)
+    payload = _get_json(url, params)
     items = payload if isinstance(payload, list) else [payload]
     nombres = list(puntos.keys())
 

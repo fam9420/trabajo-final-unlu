@@ -98,8 +98,19 @@ cm_lag24, cm_lag168, temp_gba_c, temp_cba_c, temp_ros_c`
   absoluta-vs-relativo en el reporte (párrafo obligatorio de Fase 4).
 - Feriados: calendario AR de la lib `holidays` (el endpoint `DiasFeriados` de
   CAMMESA no devuelve histórico; comparación descartada).
-- Clima: ERA5 reanalysis por hora — en entrenamiento es observado; en operación
-  (M2/M4) sería forecast. Documentado como limitación conocida (del spec).
+- **Clima: reanalysis (ERA5) como fuente de features — medido y decidido**:
+  se evaluó alternar a pronóstico archivado (historical-forecast API, 2019-10 /
+  2023-06 / 2026-07 / 2017-01). Resultado medido fila a fila contra el
+  reanálisis: best-match **idéntico** (MAE=0.000, 100% iguales) para
+  2019-2025; por modelo: `ecmwf_ifs025` **nulo** en 2023-06, `dwd_icon` con
+  datos reales (7.1 °C vs 9.1 reanálisis) pero con cobertura parcial de la
+  ventana. Mezclar dos fuentes dentro de la ventana mete un salto de
+  distribución; el skew irreducible (consumo por pronóstico en operación,
+  ~1-2 °C MAE) no se elimina con archivos. Decisión: **reanálisis para todo
+  el dataset + skew documentado**; mitigación opcional en Fase 4: test de
+  sensibilidad con ruido ±2 °C en los temps del hold-out. El fetch forecast
+  queda implementado en `common/weather/open_meteo.py` (parámetro `fuente`)
+  para el M3 (que usa pronósticos archivados sobre su ventana propia).
   Convención horaria verificada: `tests/test_alignment.py` (pico veraniego de
   demanda ~coincidente con el pico de temperatura, lag mediano 0-2 h; un
   desfase sistemático -1 h delataría hora-fin vs hora-inicio).
@@ -119,8 +130,11 @@ cm_lag24, cm_lag168, temp_gba_c, temp_cba_c, temp_ros_c`
   años (el target rolling sí es comparable entre regímenes).
 - **Hold-out = invierno** (§2): los resultados miden desempeño en la temporada
   de restricción de gas, no en todo el año.
-- Ventana de 2 años con un solo ciclo hidrológico fuerte cada año: los años
-  hidrológicos distintos quedan como limitación (ver §6).
+- **Skew clima train/serve**: entrenamos con reanálisis pero en operación el
+  agente (M2/M4) consumirá pronóstico (~1-2 °C MAE). Medido que el archivo de
+  pronóstico archivado no dispara esto para toda la ventana (§4. clima).
+  Mitigación registrada: sensibilidad con ruido ±2 °C (Fase 4, stretch) y más
+  adelante en M3 con pronósticos archivados sobre su ventana.
 - Error de predicción, a quién afecta: estimaciones de despacho de generadores
   y traders; el costo marginal no determina la factura de usuarios residenciales
   (tarifa plana) — la banda sirve como señal operativa, no como precio de consumo.

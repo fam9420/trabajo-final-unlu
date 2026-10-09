@@ -99,6 +99,16 @@ Ventana 2024-10-01 → 2026-09-29 (~368×2 requests, 337 s totales con pausa):
 - **Corrección de estimación**: por el límite <5 días, 24 meses ocupan ~184
   bloques por serie (~368×2 GETs), no ~90 como estimado antes.
 
+## Base de Datos Renovables (xlsx mensual de CAMMESA, ed. 2026-08)
+
+Archivo: `Energía Renovables - Base de Datos 2026-08.xlsx` (en el repo, no versionado — binario/dataset público).
+
+- Hojas: `Base de Datos` (principal), `Tabla Resumen Global`, `Seguimiento Gen RENOVAR`, `Tabla Resumen x Central`.
+- Principal (`header=1`): 23.057 filas × 11 cols — `AÑO, CENTRAL (nemo), CENTRAL DESCRIPCIÓN, MAQUINA, FUENTE DE ENERGÍA, REGIÓN, PROVINCIA, MES, ENERGÍA GENERADA [GWh], Nueva Generación, (Unnamed)`.
+- Cobertura: 2011 → 2026 (mensual), 22 provincias; fuentes: EOLICO, SOLAR, HIDRO <=50MW, BIOMASA, BIOGAS, BIODIESEL (+ filas de resumen "Demanda MEM" a limpiar).
+- **Rol: M3** — candidatos a parque solar de Cuyo (potencia proxy por generación mensual, completitud de histórico por central, matching de nombres con CAMMESA, puntos Open-Meteo) + apoyo M4.
+- **No es input del M1** (granularidad mensual por máquina, no serie horaria de sistema — `decisiones-m1.md` §8).
+
 ## Referencias
 
 - `Documentacion API Web.pdf` (reposado en el repo) — doc oficial v1.2

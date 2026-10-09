@@ -185,3 +185,13 @@ Pregunta explícita antes de Fase 3: ¿usar
 Uso futuro registrado: **M2** observabilidad (sanity de datos frescos) y
 **M4** tool MCP "estado actual del sistema" (endpoints de monitoreo, cousin
 natural del agente). Los dos ya constan en `notas-fuentes-cammesa.md`.
+
+Además, la base **"Renovables — Base de Datos" (xlsx mensual de CAMMESA,
+ed. 2026-08)**: 23.057 registros mensuales GWh por máquina/central con región
+(CUYO, CENTRO, ...) y provincia, 2011-2026. Es un **registro de censo y
+capacidad, NO una serie horaria de sistema** → descartado como input M1
+(mismo criterio: no feature de época estática) y registrado como **insumo
+natural de M3** (selección de los 5-10 parques solares de Cuyo por potencia/
+completitud + matching de nombres con la generación por central de CAMMESA;
+coordenadas → puntos Open-Meteo; conecta con los nodos 132 kV del recorte
+de red de M2). Estructura anotada en `notas-fuentes-cammesa.md`.

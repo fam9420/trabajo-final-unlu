@@ -16,6 +16,10 @@ data/
 module1/artifacts/*.joblib
 module1/artifacts/*.pkl
 
+# Datasets públicos binarios (xlsx/xls) — no versionar
+*.xlsx
+*.xls
+
 # Respaldos de Office / temporales
 ~$*
 *.tmp

@@ -165,3 +165,23 @@ cm_lag24, cm_lag168, temp_gba_c, temp_cba_c, temp_ros_c`
   2024-10-01..09) → quedan como gap (24 h > límite de interpolación).
 - Balance train (2019-10-08 → 2026-06-30): Bajo ~30% · Medio ~30% · Alto 28,7%
   · Spike 9,0%.
+
+## 8) Endpoints de demanda-svc (DemandaYTemperatura, Generación): descartados como input M1
+
+Pregunta explícita antes de Fase 3: ¿usar
+`demanda/ObtieneDemandaYTemperaturaRegionByFecha` y
+`generacion/ObtieneGeneracioEnergiaPorRegion` como features? **No**:
+
+1. Sin cobertura histórica (probes 2015/2020 vacías; generación solo día
+   corriente, 5 min) — no hay series para la ventana de entrenamiento.
+2. Serían valor **contemporáneo** del target (demanda real y generación ocurren
+   después de la emisión) → fuga directa contra la regla anti-leakage.
+3. Train-serve skew: entrenaría con archivo (detalleDemanda) y serviría con
+   endpoints de tiempo real (definiciones/versiones distintas).
+4. Redundancia: demanda prevista/real ya cubierta por `detalleDemanda` del CM
+   (desde 2006, mismo documento que el target); temperatura por Open-Meteo
+   (ESA5 horario > promedio de región).
+
+Uso futuro registrado: **M2** observabilidad (sanity de datos frescos) y
+**M4** tool MCP "estado actual del sistema" (endpoints de monitoreo, cousin
+natural del agente). Los dos ya constan en `notas-fuentes-cammesa.md`.

@@ -47,6 +47,11 @@ Estructuras verificadas con muestras reales:
 
 ## demanda-svc — Demanda y Generación (`/demanda-svc/...`)
 
+> Decisión (2026-09-30, `decisiones-m1.md` §8): los endpoints de demanda/temperatura
+> por región y de generación por tipo están **descartados como input del M1**
+> (sin histórico, valor contemporáneo al target, skew train/serve, redundancia).
+> Reservados para M2 (observabilidad) y M4 (tool "estado actual del sistema").
+
 - `generacion/ObtieneGeneracioEnergiaPorRegion?id_region=1002` → **tiempo real, intervalos de 5 min, solo día actual**. Campos: sumTotal, hidraulico, termico, nuclear, renovable (agregado, sin separación eólica/solar), importacion. **No sirve para histórico** → ruta documental (`DESPACHO_GENERACION_COMBUSTIBLES`, tabla arriba) o publicación `INFORME_OPERATIVO`.
 - `demanda/RegionesDemanda` → IDs de región (1002 = SADI Total)
 - `demanda/ObtieneDemandaYTemperaturaRegion` + `...ByFecha` → demanda real/prevista **+ temperatura** promedio por región (real, ayer, semana anterior, prevista)

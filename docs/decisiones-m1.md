@@ -48,6 +48,11 @@ Evidencia de timestamps de publicación (probe reproducible en
 horas de D** (horizonte 0-21 h). A esa hora está publicado: el CM de D-1
 (~02:00-02:50 de D) y la programación diaria de D (02:13). Consecuencias:
 
+> **Actualizado 2026-10-12 (§9bis)**: probe de 10 días — 9/10 versiones ≤ 02:32
+> pero **1 día 03:15** (y un PD a las 03:00 justo) → el marco sigue como
+> primario pero con **fallback t-48** en días de documento tardío; el mundo
+> conservador se reporta en paralelo (tabla t-48 en §9bis).
+
 - `cm_lag24` / `dem_real_lag24` (misma hora del día anterior = D-1) **sí están
   disponibles** — tal como asume el spec (t-24/t-168).
 - `demanda_prevista_mw` del día D sí está publicada (PD de D, 02:13). Caveat:
@@ -195,3 +200,292 @@ natural de M3** (selección de los 5-10 parques solares de Cuyo por potencia/
 completitud + matching de nombres con la generación por central de CAMMESA;
 coordenadas → puntos Open-Meteo; conecta con los nodos 132 kV del recorte
 de red de M2). Estructura anotada en `notas-fuentes-cammesa.md`.
+
+## 9) Resultados de Fase 3 (CV cronológica) — 2026-10-12, run v2
+
+Setup: TimeSeriesSplit 5 folds sin shuffle, mismas filas por marco, labels y
+features computados en el frame horario continuo (corrige el run v1, que
+recomputaba las bandas sobre el parquet ya filtrado — filas con gap). Train
+2019-10-08 → 2026-06-30: 58.454 filas (t-24) / 58.430 (t-48). Artefacto:
+`module1/artifacts/fase3_resultados.json` (incluye folds y sanity).
+
+### Marco t-24 (day-of, primario — supuesto de timing ver §9bis)
+
+| Modelo | bacc | f1_macro | Spike P | Spike R |
+|---|---|---|---|---|
+| **B1 ingenuo t-24** | **0.5380** | **0.5380** | 0.442 | 0.442 |
+| B2 ingenuo t-168 | 0.3544 | 0.3542 | 0.210 | 0.211 |
+| Logit multinomial (balanced) | 0.5191 | 0.4935 | 0.403 | 0.487 |
+| Random Forest (bal_subsample) | 0.5016 | 0.5072 | 0.496 | 0.271 |
+
+**Ganador: B1 ingenuo t-24.** Nota: en el ingenuo bacc = f1_macro por
+construcción (predice cada clase con su frecuencia marginal de aparición →
+precisión ≈ recall por clase → f1_c ≈ recall_c); no es un bug.
+
+**Verificación anti-bug (sanity, en el artefacto):** un RF entrenado SOLO con
+banda_lag24 coincide 100,0% con un lookup determinista de la moda condicional
+por celda del train → encoding y alineación de índices correctos. No copia al
+ingenuo solo cuando la moda de train ≠ copia (celda Spike → Alto en el fold 4,
+train hasta 2024-04: los spikes históricos revierten a Alto). Análisis de
+desacuerdo: logit coincide con el ingenuo en 75,7% de filas y en las 11.836
+donde difiere acierta 30,0% vs 43,7% del ingenuo (RF: 76,0%, 38,1% vs 41,9%)
+→ **las features extra arrastran al modelo fuera de la persistencia para
+peor**. El hallazgo "los modelos no le ganan a la persistencia" es real y con
+mecanismo identificado.
+
+**Spike — precisión y recall juntos (retira el claim v1):** el mayor recall del
+logit (0.487 vs 0.442) viene de sobre-predicción (frecuencia predicha 13,3%
+vs 9,4% real, medido en v1) y su precisión cae a 0.403 (ingenuo: 0.442). El
+RF es conservador (R=0.271, P=0.496). Ningún trade-off justifica por sí solo
+un modelo sobre el ingenuo; si Fase 4 prioriza Spike, definir el punto de
+operación explícito (umbral sobre predict_proba), no aceptar el default.
+
+Variantes probadas y descartadas en v1 (todas < f1_macro 0.54): RF sin pesos
+(0.478) / min_samples_leaf=2 (0.471) / sin lags absolutos (0.477); entrenar
+con últimos 24/12 meses (RF 0.466/0.455; logit 0.483/0.436 — la deriva de
+régimen no es la causa); ponderación temporal exponencial 365/180 d (logit
+0.498/0.495; RF 0.469/0.467).
+
+Interpretación: la señal exógena sobre la banda de la hora t, más allá de la
+banda de t-24, es débil en este feature set (coherente con la literatura: la
+persistencia es el benchmark duro del EPF — Lago et al. 2021). Drivers de
+oferta (generación por tecnología, gas, hidraulicidad) siguen diferidos —
+candidatos naturales para batir la persistencia, documentados como trabajo
+futuro.
+
+## 9bis) Disponibilidad del t-24: probe de timing + marco conservador t-48
+
+**El supuesto "CM de D-1 publicado a las ~03:00 de D" no está garantizado.**
+Probe reproducible 2026-10-12 (últimos 10 días de `costoMarginal`, versión =
+timestamp de publicación): 9/10 días entre 01:19 y 02:32 de D+1, **1 día
+(2026-10-05) a las 03:15** — después de la emisión. Además un doc con hora 24
+de CM faltante (2026-10-06, 23/24 h). El PD de ayer salió 03:00 justo (el de
+hoy, 02:17). Conclusión: ~10% de días con documento tardío → el marco day-of
+de §2bis sigue siendo el primario, pero **el sistema operativo necesita
+fallback t-48** y el resultado debe reportarse también en el mundo
+conservador.
+
+### Marco t-48 (D-2 siempre publicado; mediana relativa terminando en t-48)
+
+| Modelo | bacc | f1_macro | Spike P | Spike R |
+|---|---|---|---|---|
+| B1 ingenuo t-48 | 0.4433 | 0.4433 | 0.313 | 0.313 |
+| B2 ingenuo t-168 | 0.3552 | 0.3550 | 0.212 | 0.214 |
+| **Logit multinomial** | **0.4611** | 0.4329 | 0.363 | 0.424 |
+| Random Forest | 0.4288 | 0.4262 | 0.409 | 0.215 |
+
+En el mundo conservador la historia cambia parcialmente: el logit **supera al
+ingenuo en balanced accuracy** (+1,8 pts) aunque no en f1_macro. Coherente
+con el sanity: con lag t-48 la moda condicional de train ya no es "copiar" en
+ningún fold (copia_exacta = False 5/5) — la persistencia es débil y las
+features empiezan a aportar. El costo de comprar el supuesto de timing es
+~9,5 pts de f1_macro para el ingenuo (0.538 → 0.443).
+
+### Impacto M2
+
+Servir el ganador del t-24 (ingenuo: lookup trivial) con **fallback t-48**
+(la logit es la candidata natural del mundo conservador por bacc) si a la
+emisión el doc de D-1 no está publicado. Fase 4 decide en hold-out con ambos
+marcos; los umbrales/elección se congelan antes de abrir el hold-out.
+
+## 11) Resultados de Fase 4 — hold-out honesto (2026-10-15)
+
+Hold-out: 2026-07-01 → 2026-09-29 (2.184 h, invierno — temporada de
+restricción de gas). Configuración congelada de Fase 3 (sin re-tuning), set
+**sin hidro** (decisión §10). Artefacto: `fase4_holdout.json` (incluye
+matrices de confusión por modelo/marco). Balance del hold-out: Bajo 52,9% ·
+Medio 29,6% · Alto 12,7% · Spike 4,8% — invierno con CM moderado: el hold-out
+es MÁS difícil que la CV media (Alto/Spike escasos) y está dominado por Bajo,
+que la CV (jul-jun) casi no ve como clase dominante.
+
+### Marco t-24 (day-of, primario)
+
+| Modelo | bacc | f1_macro | Spike P | Spike R |
+|---|---|---|---|---|
+| B1 ingenuo t-24 | 0.5080 | **0.5080** | **0.438** | 0.438 |
+| B2 ingenuo t-168 | 0.3504 | 0.3481 | 0.170 | 0.181 |
+| **M1 logit (balanced)** | **0.5218** | 0.4815 | 0.305 | 0.610 |
+| M2 RF (bal_subsample) | 0.5127 | 0.5047 | 0.419 | 0.371 |
+
+### Marco t-48 (conservador)
+
+| Modelo | bacc | f1_macro | Spike P | Spike R |
+|---|---|---|---|---|
+| B1 ingenuo t-48 | 0.4307 | 0.4302 | 0.327 | 0.333 |
+| B2 ingenuo t-168 | 0.3504 | 0.3481 | 0.170 | 0.181 |
+| **M1 logit (balanced)** | **0.5261** | 0.4582 | 0.293 | 0.752 |
+| M2 RF (bal_subsample) | 0.4841 | 0.4770 | 0.383 | 0.343 |
+
+### Lectura honesta
+
+1. **t-24: el ingenuo sigue siendo una referencia legítima** — RF la
+   empata (bacc +0,5 pt / f1 −0,3) y el logit la supera solo en bacc (+1,4)
+   al costo de ~2,7 pts de f1 macro. La conclusión v1 "los modelos no le
+   ganan a la persistencia" es demasiado fuerte para el hold-out: la
+   correcta es *empate técnico con ventajas según la métrica*.
+2. **t-48: el modelo gana con claridad** — la logit supera al ingenuo t-48 en
+   +9,5 pts de bacc (0.526 vs 0.431) y su bacc es incluso mayor al del
+   ingenuo t-24 (0.526 vs 0.508). El fallback conservador **con logit** es
+   defendible: cuando no hay doc de D-1, un modelo entrenado decae menos que
+   un ingenuo sin su insumo.
+3. **Alto recall de Spike del logit = trade-off, no magia** (coherente con lo
+   corregido en §9): P Spike 0,29-0,30 → sobre-predicción (~2,4× la
+   frecuencia real, frecuencias predichas en el artefacto). Sirve SOLO si el
+   caso de uso tolera sugerir Spikes falsos; si no, RF/ingenuo son el
+   punto de operación correcto. Reporte final: citar P y R juntos siempre.
+4. **La diagonal Bajo/Medio/Alto (matrices en el artefacto)** muestra que la
+   confusión se concentra en vecinos contiguos de banda (Bajo↔Medio,
+   Medio↔Alto) — el error es de "frontera", no de régimen: operativamente
+   son los errores menos costosos del clasificador.
+5. Desempeño estacional: el hold-out es invierno; en §2 se aclaró que los
+   resultados miden desempeño inviernal. El balance del hold-out (52,9%
+   Bajo) difiere del train (33,4%) — los pesos balanceados ayudan al logit
+   en este dominio.
+
+### Impacto M2 (decisión final del M1)
+
+- **Path predefinido**: a) ingenuo t-24 (lookup) como clasificador primario;
+  b) fallback t-48 con logit cuando el doc de CM de D-1 no esté publicado
+  (~10% de días, probe §9bis); c) banda_lag24 en el schema como feature de
+  trazabilidad. Los tres artefactos quedan en la salida de Fase 4 y los modelos
+  reentrenan con la misma config en el pipeline CI de M2.
+- Métrica de plaza: bacc + f1_macro + P/R de Spike por clase, en hold-out.
+  Criterio de éxito del despliegue M2: no regredir vs estos números (mismo
+  artefacto de referencia).
+
+## 12) Preregistro Notebook 03 — detección binaria de Spikes (experimento secundario, escrito ANTES de correr)
+
+Encuadre: **análisis secundario exploratorio** (notebook
+`module1/notebooks/03_spikes_binario.ipynb`) — la entrega principal del M1
+sigue siendo la banda 4-clases de §9/§11; lo que sigue NO la reemplaza ni la
+modifica, y la descripción del caso de estudio no cambia.
+
+- **Label binaria**: Spike-vs-resto con la MISMA definición de §3 (CM ≥ p95
+  rolling 720 h terminando en t-1) — sin redefinir.
+- **Features y configs congelados** de §9 (sin hidro, sesión §10 — test
+  negativo): logit `C=0.5, class_weight=balanced`; RF `n_estimators=300,
+  min_samples_leaf=5, balanced_subsample`. Sin tuning nuevo.
+- **Marcos**: t-24 PRIMARIO (camino de despliegue); t-48 secundario; ambos
+  pre-declarados y se reportan los dos (code reuse: mismas matrices que §9).
+- **Métrica primaria: PR-AUC** (umbral-free; insensible a la prevalencia).
+  Secundaria: P/R/F1 al umbral congelado + conteos absolutos (105 spikes
+  en hold-out → potencia limitada, se reporta el n).
+- **Regla de umbral, fijada antes de ver resultados**: sobre predicciones
+  out-of-fold de la CV (TimeSeriesSplit 5), **máximo recall sujeto a
+  precisión out-of-fold ≥ 0.40**. Fallback pre-declarado: si el mejor punto
+  del PR out-of-fold no alcanza P ≥ 0.40 con recall útil (> 0.10), se
+  reporta la curva y el punto de mejor F1 out-of-fold, y el experimento se
+  documenta como no concluyente.
+- **Salvedad de prevalencia (pre-registrada)**: train 9,0% Spike (5.242 h)
+  vs hold-out 4,8% (105 h) — la precisión al umbral congelado puede caer por
+  prevalencia y NO se interpreta como degradación del modelo. PR-AUC es la
+  lectura que sobrevive ese shift.
+- **Un solo disparo al hold-out** con el umbral congelado. Ninguna métrica
+  del hold-out alimenta decisiones de selección. Baselines binarios (ya
+  medidos de §11): naive t-24 P=R=F1=0.438 (hold-out); naive t-48 P=R=F1
+  0.33; frecuencia base (nunca alarma): reporte 0.
+
+### Resultado del experimento E (2026-10-15, corrida única — sin fallback activado)
+
+Regla preregistrada cumplida: el punto de operación se alcanzó en los 4
+configs por la regla principal (P OOF ≥ 0.40), **sin fallback**. Artefacto:
+`module1/artifacts/fase5_spikes_binario.json` + curvas PR
+(`pr_curvas_spikes.png`); reproduce `notebooks/03_spikes_binario.ipynb` /
+`module1/src/train/spikes_binario.py`.
+
+| Detector (hold-out) | P | R | F1 | PR-AUC | conteos (TP/FP/FN) |
+|---|---|---|---|---|---|
+| t-24: base rate | 0.048 | 1.000 | 0.092 | 0.048 | 105/2079/0 |
+| t-24: naive t-24 | 0.438 | 0.438 | 0.438 | 0.219 | 46/59/59 |
+| t-24: logit | 0.400 | **0.533** | **0.457** | 0.419 | 56/84/49 |
+| t-24: RF | 0.402 | 0.505 | 0.447 | **0.427** | 53/79/52 |
+| t-48: naive t-48 | 0.327 | 0.333 | 0.330 | 0.141 | 35/72/70 |
+| t-48: logit | 0.401 | **0.581** | **0.475** | **0.446** | 61/91/44 |
+| t-48: RF | 0.402 | 0.505 | 0.447 | 0.413 | 53/79/52 |
+
+Lectura:
+1. **El binario SÍ aporta lo que la multiclase no mostró**: en PR-AUC los
+   modelos dominan a la persistencia en ambos marcos (t-24: 0.42-0.45 vs
+   0.22; t-48: 0.41-0.46 vs 0.14) — un detector tunable por umbral extrae
+   señal que el argmax de 4 clases disipaba. El OOF AUC de la logit t-24
+   (0.35) queda por debajo del RF (0.42) pero sobre el naive (0.22).
+2. En el hold-out la precisión se sostuvo ~0.40 (la salvedad de prevalencia
+   registrada no hizo falta activarse como excusa — capacidad insuficiente
+   para garantizarla, queda como observación).
+3. El punto de operación con el mejor trade-off del hold-out (dentro de la
+   regla): **logit t-48, umbral 0.782 → P 0.40 / R 0.58 / F1 0.475** —
+   candidata para el tool de M4 ("probabilidad de spike por hora").
+4. Potencia limitada: n=105 spikes (TP+FN); ±9 pts de ruido en P/R — las
+   diferencias intra-modelo de este cuadro NO son concluyentes; la
+   comparación moda-vs-naive en AUC sí lo es (2-3× ambos marcos).
+
+## 10) Preregistro Fase C — features hidráulicas (escrito ANTES de correr CV)
+
+Única señal de oferta con cobertura completa en la ventana (probes 2026-10-15,
+ver `notas-fuentes-cammesa.md`): `cuencasDatosHidraulicos`, diaria. Gas
+(CONSUMO_DIARIO_GAS) y potencia disponible (ORDENAMIENTO_RES_240) mueren en
+2020/2021 → descartados como features; quedan documentados.
+
+**Features predeclaradas** (valor del doc de **D-1**, publicado ~10:50 de D-1;
+attach al día D; lógica relativa: los desvíos contra la media rolling 30 d de
+D-1 son la señal, no el nivel absoluto):
+
+1. `hidro_turbinado_comahue_m3s` — suma de `Turbinado *` de `situacionCuencaComahue` (Alicurá, El Chocón, PdA, Arroyito, PP Leufú, Mari Menuco...)
+2. `hidro_turbinado_yacyreta_sg_m3s` — suma de `Turbinado *` de `situacionYacyretaSaltoGrande`
+3. `hidro_cota_norm_d1` — media de cota normalizada `Cota Hoy X` ∈ [0,1] contra par (cotaMin, cotaMax) del mismo dict, embalses principales: Alicurá, El Chocón, PdA (Gral. Gutiérrez si aparece)
+4. `hidro_turbinado_comahue_rel` — (1) / media rolling 30 d de (1) terminando en D-1
+5. `hidro_cota_norm_rel` — (3) − media rolling 30 d de (3) terminando en D-1
+
+Saneo: valores fuera de rango plausible → NaN (turbinado ≥ 0 y < 50.000;
+cota_norm ∈ [-0.5, 1.5]); interpolar tiempo ≤ 2 días; gaps mayores quedan NaN
+y esas filas se descartan (mask existente).
+
+**Criterio de éxito (CV, una sola pasada con este set + una ablation
+predeclarada con/sin bloque hidro):** ENTRA si f1_macro del mejor modelo t-24
+supera al ingenuo t-24 (0.5380) en ≥ 0.01 **y** f1 Spike no cae > 0.02. Si no:
+test negativo documentado, el set congelado queda como en §9, y a Fase 4.
+
+**Correcciones tras la descarga, antes de la primera corrida (2.441 días,
+2019-09-01 → 2026-06-30, sin días skipped persistentes; nota: en una
+descarga previa la API devolvió error persistente en 12 días de abril 2022
+que se resolvieron en una segunda pasada — API inestable, retriable):**
+- Cotización normalizada: solo los 3 embalses del punto (3) (Alicurá, PdA,
+  El Chocón); el resto (Arroyito, PP Leufú, Mari Menuco, Planicie) son
+  regulación/represa pequeña con bandas rígidas y meten ruido.
+- `turbinado_cuyo_m3s` excluido del set de features: 664/2.441 días (27%)
+  vienen sin detalle de la cuenca San Juan y con 100+ días/año con suma 0
+  ("detalle vacío") — completitud insuficiente. Queda en el parquet como
+  insumo de M2/M4 (es la cuenca relevante para Cuyo).
+- Suma de turbinado = 0 → NaN (detalle vacío, no operación); vertido 0
+  legítimo y conservado.
+- Resultado del saneo: turbinado_comahue 0 nulos · turbinado YS 2 nulos
+  (68.697 m³/s corrupto 2025 + 1 día) · cota_norm comahue 5 · cota_norm
+  Yacyretá 2.
+
+**Set final de features hidro (5):** `hidro_turbinado_comahue_m3s`,
+`hidro_turbinado_yacyreta_sg_m3s`, `hidro_cota_norm_d1`,
+`hidro_turbinado_comahue_rel`, `hidro_cota_norm_rel`.
+
+**Freeze:** con el resultado de C se cierra el feature set; Fase 4 (hold-out
+jul-sep 2026, ambos marcos) evalúa congelado, sin más iteraciones.
+
+**Resultado de Fase C (2026-10-15, corrida única + ablation sin-hidro,
+mismo código — `fase3_resultados.json` / `fase3_resultados_sinhidro.json`):**
+
+| Modelo | f1_macro t-24 | bacc t-48 |
+|---|---|---|
+| Ingenuo (t-24 / t-48) | 0.5380 (sin cambio) | 0.4433 (sin cambio) |
+| Logit | 0.4928 (incluye hidro) vs 0.4935 | 0.4502 con hidro vs **0.4611** |
+| RF | 0.4972 con hidro vs 0.5072 | 0.4258 vs 0.4262 |
+
+**Criterio preregistrado no cumplido** (requería ≥ 0.5480): el bloque hidro es
+neutro-negativo (neutro en logit t-24, resta ~1 pt de bacc en logit t-48 y de
+f1 en RF t-24). **Test negativo — freeze: el set congelado es el de §9 (sin
+hidro)**. Interpretación: la variación diaria del turbinado/cotas es
+operativa (despacho hidrotérmico compensando), no predictor del nivel del CM
+del día siguiente más allá de lo que su estacionalidad ya aporta — el CM
+2025-2026 está dominado por restricciones de gas/regulación, no de hidrología,
+y los drivers de gas no tienen serie pública con cobertura completa en la
+ventana (§10, probes). Queda documentado como trabajo futuro: disponibilidad
+de gas (sin serie completa), estimación de hidraulicidad desde reanálisis
+(caudales esperados) y parser xls/wri del despacho por tecnología backfill.

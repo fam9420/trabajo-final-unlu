@@ -113,3 +113,34 @@ Archivo: `Energía Renovables - Base de Datos 2026-08.xlsx` (en el repo, no vers
 
 - `Documentacion API Web.pdf` (reposado en el repo) — doc oficial v1.2
 - Swagger pub-svc y demanda-svc (v2/api-docs)
+
+## Features de oferta (probes Fase C, 2026-10-15 — decisiones-m1.md §10)
+
+Verificación sistemática: día muestra por mes, 2019-10 → 2026-09, ~84 requests/fuente,
+secuenciales (política de arriba). Nombres de endpoint correcto (swagger pub-svc):
+
+- **`/pub-svc/public/especial/cuencasDatosHidraulicos`** (Nemo `CUENCAS_DHIDRAULICOS_UNIF`,
+  diaria): **VIABLE** — 81/84 meses con doc diarios; ~2.441 días consecutivos
+  2019-09→2026-06 (par de huecos aislados; una primera pasada falló 12 días de abril
+  2022 y una segunda los resolvió: API inestable, retriable). Estructura: dict por
+  cuenca (`situacionCuencaComahue`, `situacionYacyretaSaltoGrande`,
+  `situacionCuencaRioSanJuan` (Cuyo: Ullum/Los Caracoles/Punta Negra — útil M2/M3),
+  Patagónica, Río Grande) con llaves de texto: `Turbinado X`, `Vertido X`,
+  `Cota Hoy/Min/Max X`, caudales de río. Publicado ~10:50 del mismo día → el doc de
+  D-1 está disponible a la emisión de D (ex-ante). Lado API:
+  `/demanda-svc/demanda/EmbalsesyCuencas` exige `ids_cuencas` (List param).
+  Rol M1: features hidro preregistradas y descartadas por CV (test negativo, §10).
+  Parquet: `data/raw/cammesa/cuencas_hidraulicas.parquet` (agregados by cuenca;
+  `turbinado_cuyo` incompleto 27% — insumo M2/M4).
+- **`/pub-svc/public/especial/consumoGas`** (Nemo CONSUMO_DIARIO_GAS): **MUERTA
+  para la ventana** — cubre 2019-10→~2020-04, 0 docs desde 2021. Además es
+  nominación por máquina con resoluciones (RES 599/659/6866/7584), no consumo
+  agregado; parseo complejo y semántica incierta.
+- **`/pub-svc/public/especial/ordenamientoRes240`** (ORDENAMIENTO_RES_240,
+  **horaria**, `potenciaDisponible`/`potenciaAcumulada` por máquina + cubrimiento
+  de pico por área MERCADO): **MUERTA para la ventana** — solo 2020 (24 docs/día),
+  0 desde 2021. En 2020 habría sido insumo ideal (potencia disponible); quedan
+  los xls de CAMMESA o el INFORME_OPERATIVO como futura ruta.
+- `consumoGasCD` (CONSUMO_GAS_CD) y `consumoGasPD`: nominaciones por máquina
+  (prog. diaria/contrato) — mismo patrón de cobertura, sin uso como serie.
+## ILLEGIBLE (a limpiar del endpoint progr.)

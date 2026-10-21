@@ -1,0 +1,201 @@
+{
+ "preregistro": "decisiones-m1.md §12",
+ "metrica_primaria": "PR-AUC (umbral-free)",
+ "regla_umbral": "max recall OOF s.t. P_oof >= 0.4; fallback declarado: mejor F1 OOF",
+ "un_disparo_holdout": true,
+ "salvedad_prevalencia": "train 9.0% Spike vs hold-out 4.8%: la precisión al umbral puede caer por prevalencia",
+ "marcos": {
+  "t24": {
+   "holdout": {
+    "B1_naive_lag24": {
+     "umbral": 1.0,
+     "regla": "persistencia/base-rate, sin umbral",
+     "pr_auc": 0.2189,
+     "precision": 0.4381,
+     "recall": 0.4381,
+     "f1": 0.4381,
+     "conteos": {
+      "TP": 46,
+      "FP": 59,
+      "FN": 59,
+      "alarmas": 105,
+      "spikes_reales": 105
+     }
+    },
+    "B0_base_rate": {
+     "umbral": 0.0897,
+     "regla": "persistencia/base-rate, sin umbral",
+     "pr_auc": 0.0481,
+     "precision": 0.0481,
+     "recall": 1.0,
+     "f1": 0.0917,
+     "conteos": {
+      "TP": 105,
+      "FP": 2079,
+      "FN": 0,
+      "alarmas": 2184,
+      "spikes_reales": 105
+     }
+    },
+    "logit": {
+     "umbral": 0.7567,
+     "regla": "umbral congelado de OOF (max recall OOF s.t. P_oof >= 0.4)",
+     "pr_auc": 0.4187,
+     "precision": 0.4,
+     "recall": 0.5333,
+     "f1": 0.4571,
+     "conteos": {
+      "TP": 56,
+      "FP": 84,
+      "FN": 49,
+      "alarmas": 140,
+      "spikes_reales": 105
+     }
+    },
+    "rf": {
+     "umbral": 0.2875,
+     "regla": "umbral congelado de OOF (max recall OOF s.t. P_oof >= 0.4)",
+     "pr_auc": 0.4274,
+     "precision": 0.4015,
+     "recall": 0.5048,
+     "f1": 0.4473,
+     "conteos": {
+      "TP": 53,
+      "FP": 79,
+      "FN": 52,
+      "alarmas": 132,
+      "spikes_reales": 105
+     }
+    }
+   },
+   "oof": {
+    "logit": {
+     "umbral": 0.7567,
+     "regla": "max recall OOF s.t. P_oof >= 0.4",
+     "pr_auc": 0.3511,
+     "precision": 0.4,
+     "recall": 0.394,
+     "f1": 0.397,
+     "conteos": {
+      "TP": 1806,
+      "FP": 2709,
+      "FN": 2778,
+      "alarmas": 4515,
+      "spikes_reales": 4584
+     }
+    },
+    "rf": {
+     "umbral": 0.2875,
+     "regla": "max recall OOF s.t. P_oof >= 0.4",
+     "pr_auc": 0.4243,
+     "precision": 0.4,
+     "recall": 0.5137,
+     "f1": 0.4498,
+     "conteos": {
+      "TP": 2355,
+      "FP": 3532,
+      "FN": 2229,
+      "alarmas": 5887,
+      "spikes_reales": 4584
+     }
+    }
+   }
+  },
+  "t48": {
+   "holdout": {
+    "B1_naive_lag48": {
+     "umbral": 1.0,
+     "regla": "persistencia/base-rate, sin umbral",
+     "pr_auc": 0.1411,
+     "precision": 0.3271,
+     "recall": 0.3333,
+     "f1": 0.3302,
+     "conteos": {
+      "TP": 35,
+      "FP": 72,
+      "FN": 70,
+      "alarmas": 107,
+      "spikes_reales": 105
+     }
+    },
+    "B0_base_rate": {
+     "umbral": 0.09,
+     "regla": "persistencia/base-rate, sin umbral",
+     "pr_auc": 0.0481,
+     "precision": 0.0481,
+     "recall": 1.0,
+     "f1": 0.0917,
+     "conteos": {
+      "TP": 105,
+      "FP": 2079,
+      "FN": 0,
+      "alarmas": 2184,
+      "spikes_reales": 105
+     }
+    },
+    "logit": {
+     "umbral": 0.7823,
+     "regla": "umbral congelado de OOF (max recall OOF s.t. P_oof >= 0.4)",
+     "pr_auc": 0.4458,
+     "precision": 0.4013,
+     "recall": 0.581,
+     "f1": 0.4747,
+     "conteos": {
+      "TP": 61,
+      "FP": 91,
+      "FN": 44,
+      "alarmas": 152,
+      "spikes_reales": 105
+     }
+    },
+    "rf": {
+     "umbral": 0.3465,
+     "regla": "umbral congelado de OOF (max recall OOF s.t. P_oof >= 0.4)",
+     "pr_auc": 0.4134,
+     "precision": 0.4015,
+     "recall": 0.5048,
+     "f1": 0.4473,
+     "conteos": {
+      "TP": 53,
+      "FP": 79,
+      "FN": 52,
+      "alarmas": 132,
+      "spikes_reales": 105
+     }
+    }
+   },
+   "oof": {
+    "logit": {
+     "umbral": 0.7823,
+     "regla": "max recall OOF s.t. P_oof >= 0.4",
+     "pr_auc": 0.3367,
+     "precision": 0.4001,
+     "recall": 0.3176,
+     "f1": 0.3541,
+     "conteos": {
+      "TP": 1457,
+      "FP": 2185,
+      "FN": 3131,
+      "alarmas": 3642,
+      "spikes_reales": 4588
+     }
+    },
+    "rf": {
+     "umbral": 0.3465,
+     "regla": "max recall OOF s.t. P_oof >= 0.4",
+     "pr_auc": 0.3337,
+     "precision": 0.4001,
+     "recall": 0.3115,
+     "f1": 0.3502,
+     "conteos": {
+      "TP": 1429,
+      "FP": 2143,
+      "FN": 3159,
+      "alarmas": 3572,
+      "spikes_reales": 4588
+     }
+    }
+   }
+  }
+ }
+}

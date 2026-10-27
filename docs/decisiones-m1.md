@@ -419,6 +419,108 @@ Lectura:
    diferencias intra-modelo de este cuadro NO son concluyentes; la
    comparación moda-vs-naive en AUC sí lo es (2-3× ambos marcos).
 
+## 13) Experimento F (.CV-only, exploratorio, 2026-10-15 — NO toca hold-out)
+
+Pregunta: ¿el bloque de episodio (`spikes_ayer` = nº de spikes de D-1,
+`spikes_tarde_ayer` = nº de spikes 18-23 h de D-1, ambos disponibles a la
+emisión porque derivan del CM ya publicado de D-1) mejora el detector binario
+de §12? Disciplina distinta de E: desarrollo y lectura **solo en CV**
+(train), hold-out intacto. Artefacto: `faseF_spikes_episodio_cv.json`;
+script `module1/src/train/spikes_episodio_cv.py`.
+
+PR-AUC OOF (vs los OOF de E y el naive como persistencia):
+
+| | naive | E logit | E RF | **F logit** | **F RF** |
+|---|---|---|---|---|---|
+| t-24 | 0.260 | 0.351 | 0.424 | **0.403** | **0.487** |
+| t-48 | 0.162 | 0.337 | 0.334 | **0.444** | **0.476** |
+
+Recall al punto de operación (umbral OOF congelado, P ≥ 0.40): RF t-24
+0.51 → **0.65**; logit t-48 0.31 → **0.57**.
+
+Resultado: **el bloque de episodio mejora sustancialmente** — la hipótesis
+redundante estaba mal (banda_lag24 solo mira la misma hora; el episodio
+cubre las rachas completas de días de escasez). Con el bloque, los F1 OOF
+alcanzan 0.49-0.50 (RF t-24). Interpretación operativa: los spikes vienen
+por episodios de escasez (gas/hidro) que duran días — "¿cuántos spikes hubo
+ayer?" es la feature nueva con más señal descubierta en el M1.
+
+**Estatus (freeze vigente):** F queda como **candidato preferente del
+detector** para M2/M4 (prob-spike por hora), con la salvedad de que su
+evaluación honesta final (hold-out, umbral fijo por la misma regla)
+pertenece al despliegue M2 con re-entrenamiento y preregistro propio — es
+la decisión de despliegue, no una iteración del backtest del M1 (congelado
+con los resultados de §11/§12).
+
+## 13bis) F+H: ¿la hidro aporta al DETECTOR binario? (CV-only, 2026-10-15)
+
+En §10 los caudales se descartaron para la **banda 4-clases** (test negativo),
+pero quedaron sin probar para el detector. Ablación CV-only de bloques sobre
+el detector binario (E = lags congelados; H = +hidro; F = +episodio; F+H =
++ambos). Artefacto `faseF_hidro_ablation_cv.json`, script
+`spikes_hidro_cv.py`. PR-AUC OOF:
+
+| variante | t-24 logit | t-24 RF | t-48 logit | t-48 RF |
+|---|---|---|---|---|
+| E (lags) | 0.351 | 0.424 | 0.337 | 0.334 |
+| **H** (+hidro) | **0.398** (+0.05) | 0.403 (−0.02) | **0.373** (+0.04) | 0.324 (−0.01) |
+| F (+episodio) | 0.403 | **0.487** | 0.444 | 0.476 |
+| **F+H** (+ambos) | **0.464** (+0.06) | 0.469 (−0.02) | **0.486** (+0.04) | 0.460 (−0.02) |
+
+Doble conclusión:
+
+1. **La hidro SÍ aporta al detector — pero solo al modelo lineal**: 4 de 4
+   comparaciones positivas para la logit (+0.02 a +0.06 de PR-AUC OOF) y
+   4 de 4 neutras-negativas para el RF (−0.02). Plausible causal y
+   estadísticamente: el turbinado relativo y las cotas son señales
+   monotónicas (hidráulica disponible → menos térmica marginal → menos
+   spike) que la logit incorpora como gradiente; el RF, dentro del
+   bootstrap sample y con features que subsumen el nivel del CM, la ignora.
+2. Con episodio+hidro, **la logit t-48 llega a F1 OOF 0.480 con AUC 0.486**
+   — el modelo interpretable del programa iguala casi al Random Forest
+   (0.489/0.476). Para el reporte: interpretabilidad SIN ceder rendimiento.
+
+Estatus: el **candidato preferente pasa a ser "F+H logit"** (detector t-48
+con episodio+hidro; en t-24 su complemento), siempre como decisión de
+despliegue M2 — el backtest del M1 NO se reabre (§11/§12 quedan congelados),
+y la confirmación del F+H en hold-out corre por el mismo camino de
+preregistro propio que §13.
+
+## 14) Experimento G (CV-only, 2026-10-15): clasificador de DÍA — "¿habrá ≥1 Spike mañana?"
+
+Formulación estándar de la literatura (spike days): colapsar las 24 horas
+en un evento binario diario. Motivo medido: mejora la prevalencia (27,9%
+de los 2.448 días de train tuvieron ≥1 Spike — vs 9,0% horario) → mucho
+mejor potencia estadística. Target emitido a las ~03:00 de D (misma física
+de publicación); features agregadas al día: episodio (spikes_ayer,
+spikes_tarde_ayer, spikes_7d), nivel (cm_max_ayer_rel, cm_tarde_ayer_rel
+vs mediana rolling), demanda prevista máx de D, temps máx de D, calendario.
+Misma disciplina que F/F+H: CV-only, configs congeladas, hold-out intacto.
+Artefacto `faseG_spikes_dia_cv.json`, script `spikes_dia_cv.py`.
+
+| detector de día (OOF) | PR-AUC | P | R | F1 |
+|---|---|---|---|---|
+| base rate | 0.279 | 0.279 | 1.000 | 0.436 |
+| persist "ayer ≥1 spike" | 0.469 | **0.597** | 0.597 | **0.597** |
+| persist "ayer ≥6 spikes" | 0.436 | 0.715 | 0.360 | 0.479 |
+| logit | 0.673 | 0.400 | 0.861 | 0.546 |
+| RF | **0.689** | 0.400 | 0.902 | 0.554 |
+
+Lectura:
+1. **Mejor resultado de todo el M1**: AUC 0.69 vs 0.47 del naive diario
+   (+0.22) — el day-level es la formulación con más señal aprovechable del
+   conjunto de features disponible.
+2. Nuance honesto de coeficiente: el F1 OOF del punto P≥0.40 (0.55) queda
+   DEBAJO del F1 del naive (0.597) porque la regla prioriza recall (0.90);
+   a precisión ~0.7 la curva del modelo debe seguir evaluándose (que la
+   curva PR del artefacto muestre el trade-off completo; ningún umbral
+   "elegido a mano" entra al reporte).
+3. Coherencia con F: la señal de episodio es la que empuja el day-level
+   (los spikes andan en rachas de días); es la misma feature que ganó en F.
+4. Estatus: candidato preferente para M4 como tool "¿tendrá spikes
+   mañana?" (un número por día, explicable) con la misma salvedad de
+   prevalencia y consecución de hold-out en M2.
+
 ## 10) Preregistro Fase C — features hidráulicas (escrito ANTES de correr CV)
 
 Única señal de oferta con cobertura completa en la ventana (probes 2026-10-15,

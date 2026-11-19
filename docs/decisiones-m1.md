@@ -288,6 +288,77 @@ Servir el ganador del t-24 (ingenuo: lookup trivial) con **fallback t-48**
 emisión el doc de D-1 no está publicado. Fase 4 decide en hold-out con ambos
 marcos; los umbrales/elección se congelan antes de abrir el hold-out.
 
+## 10) Preregistro Fase C — features hidráulicas (escrito ANTES de correr CV)
+
+Única señal de oferta con cobertura completa en la ventana (probes 2026-10-15,
+ver `notas-fuentes-cammesa.md`): `cuencasDatosHidraulicos`, diaria. Gas
+(CONSUMO_DIARIO_GAS) y potencia disponible (ORDENAMIENTO_RES_240) mueren en
+2020/2021 → descartados como features; quedan documentados.
+
+**Features predeclaradas** (valor del doc de **D-1**, publicado ~10:50 de D-1;
+attach al día D; lógica relativa: los desvíos contra la media rolling 30 d de
+D-1 son la señal, no el nivel absoluto):
+
+1. `hidro_turbinado_comahue_m3s` — suma de `Turbinado *` de `situacionCuencaComahue` (Alicurá, El Chocón, PdA, Arroyito, PP Leufú, Mari Menuco...)
+2. `hidro_turbinado_yacyreta_sg_m3s` — suma de `Turbinado *` de `situacionYacyretaSaltoGrande`
+3. `hidro_cota_norm_d1` — media de cota normalizada `Cota Hoy X` ∈ [0,1] contra par (cotaMin, cotaMax) del mismo dict, embalses principales: Alicurá, El Chocón, PdA (Gral. Gutiérrez si aparece)
+4. `hidro_turbinado_comahue_rel` — (1) / media rolling 30 d de (1) terminando en D-1
+5. `hidro_cota_norm_rel` — (3) − media rolling 30 d de (3) terminando en D-1
+
+Saneo: valores fuera de rango plausible → NaN (turbinado ≥ 0 y < 50.000;
+cota_norm ∈ [-0.5, 1.5]); interpolar tiempo ≤ 2 días; gaps mayores quedan NaN
+y esas filas se descartan (mask existente).
+
+**Criterio de éxito (CV, una sola pasada con este set + una ablation
+predeclarada con/sin bloque hidro):** ENTRA si f1_macro del mejor modelo t-24
+supera al ingenuo t-24 (0.5380) en ≥ 0.01 **y** f1 Spike no cae > 0.02. Si no:
+test negativo documentado, el set congelado queda como en §9, y a Fase 4.
+
+**Correcciones tras la descarga, antes de la primera corrida (2.441 días,
+2019-09-01 → 2026-06-30, sin días skipped persistentes; nota: en una
+descarga previa la API devolvió error persistente en 12 días de abril 2022
+que se resolvieron en una segunda pasada — API inestable, retriable):**
+- Cotización normalizada: solo los 3 embalses del punto (3) (Alicurá, PdA,
+  El Chocón); el resto (Arroyito, PP Leufú, Mari Menuco, Planicie) son
+  regulación/represa pequeña con bandas rígidas y meten ruido.
+- `turbinado_cuyo_m3s` excluido del set de features: 664/2.441 días (27%)
+  vienen sin detalle de la cuenca San Juan y con 100+ días/año con suma 0
+  ("detalle vacío") — completitud insuficiente. Queda en el parquet como
+  insumo de M2/M4 (es la cuenca relevante para Cuyo).
+- Suma de turbinado = 0 → NaN (detalle vacío, no operación); vertido 0
+  legítimo y conservado.
+- Resultado del saneo: turbinado_comahue 0 nulos · turbinado YS 2 nulos
+  (68.697 m³/s corrupto 2025 + 1 día) · cota_norm comahue 5 · cota_norm
+  Yacyretá 2.
+
+**Set final de features hidro (5):** `hidro_turbinado_comahue_m3s`,
+`hidro_turbinado_yacyreta_sg_m3s`, `hidro_cota_norm_d1`,
+`hidro_turbinado_comahue_rel`, `hidro_cota_norm_rel`.
+
+**Freeze:** con el resultado de C se cierra el feature set; Fase 4 (hold-out
+jul-sep 2026, ambos marcos) evalúa congelado, sin más iteraciones.
+
+**Resultado de Fase C (2026-10-15, corrida única + ablation sin-hidro,
+mismo código — `fase3_resultados.json` / `fase3_resultados_sinhidro.json`):**
+
+| Modelo | f1_macro t-24 | bacc t-48 |
+|---|---|---|
+| Ingenuo (t-24 / t-48) | 0.5380 (sin cambio) | 0.4433 (sin cambio) |
+| Logit | 0.4928 (incluye hidro) vs 0.4935 | 0.4502 con hidro vs **0.4611** |
+| RF | 0.4972 con hidro vs 0.5072 | 0.4258 vs 0.4262 |
+
+**Criterio preregistrado no cumplido** (requería ≥ 0.5480): el bloque hidro es
+neutro-negativo (neutro en logit t-24, resta ~1 pt de bacc en logit t-48 y de
+f1 en RF t-24). **Test negativo — freeze: el set congelado es el de §9 (sin
+hidro)**. Interpretación: la variación diaria del turbinado/cotas es
+operativa (despacho hidrotérmico compensando), no predictor del nivel del CM
+del día siguiente más allá de lo que su estacionalidad ya aporta — el CM
+2025-2026 está dominado por restricciones de gas/regulación, no de hidrología,
+y los drivers de gas no tienen serie pública con cobertura completa en la
+ventana (§10, probes). Queda documentado como trabajo futuro: disponibilidad
+de gas (sin serie completa), estimación de hidraulicidad desde reanálisis
+(caudales esperados) y parser xls/wri del despacho por tecnología backfill.
+
 ## 11) Resultados de Fase 4 — hold-out honesto (2026-10-15)
 
 Hold-out: 2026-07-01 → 2026-09-29 (2.184 h, invierno — temporada de
@@ -521,73 +592,100 @@ Lectura:
    mañana?" (un número por día, explicable) con la misma salvedad de
    prevalencia y consecución de hold-out en M2.
 
-## 10) Preregistro Fase C — features hidráulicas (escrito ANTES de correr CV)
+## 14bis) Preregistro G2 — detector multietiqueta de spikes por BLOQUE (escrito ANTES de correr)
 
-Única señal de oferta con cobertura completa en la ventana (probes 2026-10-15,
-ver `notas-fuentes-cammesa.md`): `cuencasDatosHidraulicos`, diaria. Gas
-(CONSUMO_DIARIO_GAS) y potencia disponible (ORDENAMIENTO_RES_240) mueren en
-2020/2021 → descartados como features; quedan documentados.
+Pregunta: dado que G detecta el día con spike, ¿se puede anticipar en qué
+bloque tarifario ocurrirá? **No** es una clasificación 3-clases de un solo
+bloque: el 57,6% de los días con spike (291 de 686 "puros") tocan 2-3 bloques,
+y Valle domina apenas 26 días (3.8%) → un argmax sería forzado. Se formula como
+**3 binarios independientes (multietiqueta)**, uno por bloque.
 
-**Features predeclaradas** (valor del doc de **D-1**, publicado ~10:50 de D-1;
-attach al día D; lógica relativa: los desvíos contra la media rolling 30 d de
-D-1 son la señal, no el nivel absoluto):
+- **Bloques (Res. 55/93 y 161/2008, invierno; sin DST desde 2009):** Pico
+  18-23 (horas 18-22), Resto 5-18 (horas 5-17), Valle 23-5 (horas 23 y 0-4).
+- **Targets por día D:** `y_pico`, `y_resto`, `y_valle` = 1 si D tiene ≥1 hora
+  Spike (§3) en ese bloque. Prevalencia día observada en train (todas las
+  horas por bloque): 76,5% / 70,3% / 33,7% de los días con spike; 21,3% /
+  19,6% / 9,4% sobre el total de días.
+- **Features:** el set de G (`spikes_ayer`, `spikes_tarde_ayer`, `spikes_7d`,
+  `cm_max_ayer_rel`, `cm_tarde_ayer_rel`, `dem_prev_max`, temps máx,
+  calendario) **+ 3 lags de presencia de bloque** `pico_ayer`, `resto_ayer`,
+  `valle_ayer` (0/1, ¿D-1 tuvo ≥1 spike en ese bloque?; disponible a la
+  emisión ~03:00 de D).
+- **Modelos (configs congeladas de §9/§12):** logit `C=0.5, balanced` y RF
+  `300/leaf5, balanced_subsample`, un clasificador independiente por bloque.
+- **Baselines por bloque:** `base rate` (prevalencia) y `persist "ayer ≥1
+  spike en el bloque"`.
+- **Métrica primaria:** PR-AUC out-of-fold (TimeSeriesSplit 5, sin shuffle).
+  Secundaria: P/R/F1 al umbral congelado por la regla `máx recall s.t.
+  P ≥ 0.40` (fallback mejor F1) + conteos. Baselines y modelos se evalúan
+  sobre **las mismas filas OOF** (para un delta comparable; a diferencia de
+  la tabla de G, que reporta referencias sobre el total).
+- **Criterios de decisión (antes de ver resultados):**
+  1. Por bloque, reportar `PR-AUC modelo − PR-AUC persist`.
+  2. Pico y Resto son candidatos primarios del tool M4 si superan claramente
+     a la persistencia del bloque (referencia G: +0.22 sobre el naive diario).
+  3. Valle: n bajo (231 días con spike en valle); si logit/RF no baten al
+     persist, se documenta como **negativo** y queda fuera del tool M4 (se
+     conservan Pico/Resto); la distribución de horas sí se reporta.
+- **Disciplina:** CV-only, hold-out 2026-07-01→2026-09-29 intacto; no reabre
+  el backtest de §11/§12. Artefacto `faseG2_spikes_bloques_cv.json`, script
+  `spikes_bloques_cv.py`.
 
-1. `hidro_turbinado_comahue_m3s` — suma de `Turbinado *` de `situacionCuencaComahue` (Alicurá, El Chocón, PdA, Arroyito, PP Leufú, Mari Menuco...)
-2. `hidro_turbinado_yacyreta_sg_m3s` — suma de `Turbinado *` de `situacionYacyretaSaltoGrande`
-3. `hidro_cota_norm_d1` — media de cota normalizada `Cota Hoy X` ∈ [0,1] contra par (cotaMin, cotaMax) del mismo dict, embalses principales: Alicurá, El Chocón, PdA (Gral. Gutiérrez si aparece)
-4. `hidro_turbinado_comahue_rel` — (1) / media rolling 30 d de (1) terminando en D-1
-5. `hidro_cota_norm_rel` — (3) − media rolling 30 d de (3) terminando en D-1
+### Resultado G2 (2026-11-17, corrida única — sin re-tuneo)
 
-Saneo: valores fuera de rango plausible → NaN (turbinado ≥ 0 y < 50.000;
-cota_norm ∈ [-0.5, 1.5]); interpolar tiempo ≤ 2 días; gaps mayores quedan NaN
-y esas filas se descartan (mask existente).
+Artefacto `faseG2_spikes_bloques_cv.json`; reproduce
+`module1/src/train/spikes_bloques_cv.py`. OOF `TimeSeriesSplit(5)`, n=2.040 días
+(mismas filas para referencias y modelos), regla de umbral congelada P≥0.40.
 
-**Criterio de éxito (CV, una sola pasada con este set + una ablation
-predeclarada con/sin bloque hidro):** ENTRA si f1_macro del mejor modelo t-24
-supera al ingenuo t-24 (0.5380) en ≥ 0.01 **y** f1 Spike no cae > 0.02. Si no:
-test negativo documentado, el set congelado queda como en §9, y a Fase 4.
+| bloque | positivos OOF | base rate | persist ayer | logit | RF | Δ vs persist |
+|---|---|---|---|---|---|---|
+| Pico | 468 (22,9%) | 0.229 | 0.417 | 0.564 | **0.606** | logit +0.147 / RF +0.189 |
+| Resto | 420 (20,6%) | 0.206 | 0.377 | **0.603** | 0.589 | logit +0.226 / RF +0.212 |
+| Valle | 196 (9,6%) | 0.096 | 0.284 | 0.408 | **0.482** | logit +0.124 / RF +0.198 |
 
-**Correcciones tras la descarga, antes de la primera corrida (2.441 días,
-2019-09-01 → 2026-06-30, sin días skipped persistentes; nota: en una
-descarga previa la API devolvió error persistente en 12 días de abril 2022
-que se resolvieron en una segunda pasada — API inestable, retriable):**
-- Cotización normalizada: solo los 3 embalses del punto (3) (Alicurá, PdA,
-  El Chocón); el resto (Arroyito, PP Leufú, Mari Menuco, Planicie) son
-  regulación/represa pequeña con bandas rígidas y meten ruido.
-- `turbinado_cuyo_m3s` excluido del set de features: 664/2.441 días (27%)
-  vienen sin detalle de la cuenca San Juan y con 100+ días/año con suma 0
-  ("detalle vacío") — completitud insuficiente. Queda en el parquet como
-  insumo de M2/M4 (es la cuenca relevante para Cuyo).
-- Suma de turbinado = 0 → NaN (detalle vacío, no operación); vertido 0
-  legítimo y conservado.
-- Resultado del saneo: turbinado_comahue 0 nulos · turbinado YS 2 nulos
-  (68.697 m³/s corrupto 2025 + 1 día) · cota_norm comahue 5 · cota_norm
-  Yacyretá 2.
+Lectura:
+1. **Los tres bloques baten a su persistencia** (+0.12 a +0.23 de PR-AUC): el
+   bloque tarifario sí tiene señal anticipable más allá de "ayer hubo spike en
+   el bloque". La formulación multietiqueta era la correcta (el argmax 3-clases
+   habría quedado dominado por el 57,6% de días mixtos).
+2. **Pico y Resto**: PR-AUC 0.56-0.61, del orden de G (0.69) pero con target
+   más específico → candidatos primarios del tool M4. RF gana en Pico; logit en
+   Resto (no hay un modelo único dominante; para M4 se puede usar RF en
+   pico/valle y logit en resto, o mantener ambos).
+3. **Valle**: el criterio preregistrado no lo descarta (bate a persist, +0.20),
+   pero su PR-AUC absoluta (0.48) y prevalencia (9,6%) lo dejan como **tercer
+   binario débil**, a reportar sin prometer precisión operativa alta.
+4. **Comparación entre bloques**: la PR-AUC cruda no es comparable entre
+   bloques (su baseline es la prevalencia); la lectura válida es el **Δ contra
+   persistencia**, que es positivo en los tres.
+5. **Salida para M4**: `P(spike en pico)`, `P(spike en resto)`, `P(spike en
+   valle)` por día + `P(spike total)` de G (`faseG_spikes_dia_cv.json`). El
+   hold-out de G2 queda, como en F/G, para el preregistro propio de M2.
+6. Salvedad de potencia: Valle n=196 positivos OOF; sus deltas tienen ruido y
+   no se leen como señal fuerte. Sin tuning nuevo, sin tocar hold-out.
 
-**Set final de features hidro (5):** `hidro_turbinado_comahue_m3s`,
-`hidro_turbinado_yacyreta_sg_m3s`, `hidro_cota_norm_d1`,
-`hidro_turbinado_comahue_rel`, `hidro_cota_norm_rel`.
+### Variante G2b — "sacando valle" (2026-11-17, misma corrida `--sin-valle`)
 
-**Freeze:** con el resultado de C se cierra el feature set; Fase 4 (hold-out
-jul-sep 2026, ambos marcos) evalúa congelado, sin más iteraciones.
+Ablation para cerrar la decisión: solo Pico y Resto, y **sin `valle_ayer`** en
+el set de features. Artefacto `faseG2_spikes_bloques_sinvalle_cv.json`; mismo
+script con `python -m module1.src.train.spikes_bloques_cv --sin-valle`.
 
-**Resultado de Fase C (2026-10-15, corrida única + ablation sin-hidro,
-mismo código — `fase3_resultados.json` / `fase3_resultados_sinhidro.json`):**
+| bloque | G2 (con valle) logit/RF | G2b (sin valle) logit/RF | Δ |
+|---|---|---|---|
+| Pico | 0.564 / 0.606 | 0.573 / 0.604 | +0.009 / −0.003 |
+| Resto | 0.603 / 0.589 | 0.604 / 0.594 | +0.002 / +0.005 |
 
-| Modelo | f1_macro t-24 | bacc t-48 |
-|---|---|---|
-| Ingenuo (t-24 / t-48) | 0.5380 (sin cambio) | 0.4433 (sin cambio) |
-| Logit | 0.4928 (incluye hidro) vs 0.4935 | 0.4502 con hidro vs **0.4611** |
-| RF | 0.4972 con hidro vs 0.5072 | 0.4258 vs 0.4262 |
+Conclusión: **sacar valle es neutro** (|Δ| < 0.01 en los cuatro casos). La
+información de valle no aporta a Pico/Resto, y el bloque Valle tampoco mejora
+su propio F1 operativo frente a persistir (0.49 vs 0.485). **Decisión: el tool
+M4 usa solo Pico y Resto (config sin valle); Valle queda documentado como
+distribución y negativo operativo**, no como clasificador.
 
-**Criterio preregistrado no cumplido** (requería ≥ 0.5480): el bloque hidro es
-neutro-negativo (neutro en logit t-24, resta ~1 pt de bacc en logit t-48 y de
-f1 en RF t-24). **Test negativo — freeze: el set congelado es el de §9 (sin
-hidro)**. Interpretación: la variación diaria del turbinado/cotas es
-operativa (despacho hidrotérmico compensando), no predictor del nivel del CM
-del día siguiente más allá de lo que su estacionalidad ya aporta — el CM
-2025-2026 está dominado por restricciones de gas/regulación, no de hidrología,
-y los drivers de gas no tienen serie pública con cobertura completa en la
-ventana (§10, probes). Queda documentado como trabajo futuro: disponibilidad
-de gas (sin serie completa), estimación de hidraulicidad desde reanálisis
-(caudales esperados) y parser xls/wri del despacho por tecnología backfill.
+**Estatus (freeze, 2026-11-17):** la versión que pasa a M2/M4 es **G2b** —
+detector por día con dos binarios (Pico 18-23, Resto 5-18), features de G +
+`pico_ayer`/`resto_ayer`, sin valle (deja sin efecto el punto 5 de la lectura
+de G2). Salida del tool M4: `P(spike en pico)` + `P(spike en resto)` +
+`P(spike total)` de G. Umbral operativo: el congelado OOF por la regla
+P≥0.40. El hold-out de G2/G2b y la confirmación de G2b corren, como en F/G,
+en el despliegue M2 con preregistro propio y re-entrenamiento — el backtest
+del M1 NO se reabre.

@@ -495,8 +495,8 @@ configs por la regla principal (P OOF ≥ 0.40), **sin fallback**. Artefacto:
 
 Lectura:
 1. **El binario SÍ aporta lo que la multiclase no mostró**: en PR-AUC los
-   modelos dominan a la persistencia en ambos marcos (t-24: 0.42-0.45 vs
-   0.22; t-48: 0.41-0.46 vs 0.14) — un detector tunable por umbral extrae
+   modelos dominan a la persistencia en ambos marcos (t-24: 0.42-0.43 vs
+   0.22; t-48: 0.41-0.45 vs 0.14) — un detector tunable por umbral extrae
    señal que el argmax de 4 clases disipaba. El OOF AUC de la logit t-24
    (0.35) queda por debajo del RF (0.42) pero sobre el naive (0.22).
 2. En el hold-out la precisión se sostuvo ~0.40 (la salvedad de prevalencia
@@ -720,7 +720,7 @@ operación se servirá con pronóstico. Para acotar ese skew se re-corrió la CV
 (marco t-24, n=58.454) con ruido en las tres temperaturas, en dos modos:
 (i) i.i.d. por hora, (ii) **sesgo diario** por ciudad aplicado a todas las
 horas del día (modelo más realista de sesgo de pronóstico). σ = 2 °C, 3 seeds.
-Artefacto aseH_sensibilidad_temp_cv.json, script sensitivity_temp_cv.py.
+Artefacto `faseH_sensibilidad_temp_cv.json`, script `sensitivity_temp_cv.py`.
 CV-only; hold-out intacto.
 
 | modelo | baseline bacc / f1 | i.i.d. Δbacc / Δf1 | sesgo diario Δbacc / Δf1 |

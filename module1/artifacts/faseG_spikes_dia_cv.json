@@ -38,22 +38,22 @@
  },
  "modelos": {
   "logit": {
-   "pr_auc": 0.6726,
-   "umbral": 0.3128,
+   "pr_auc": 0.6731,
+   "umbral": 0.3028,
    "regla": "max recall s.t. P>=0.40 (umbral OOF)",
    "precision": 0.4002,
-   "recall": 0.8612,
-   "f1": 0.5464,
+   "recall": 0.8545,
+   "f1": 0.5451,
    "n_dias": 2040,
    "dias_spike": 605
   },
   "rf": {
-   "pr_auc": 0.6889,
-   "umbral": 0.2193,
+   "pr_auc": 0.6746,
+   "umbral": 0.227,
    "regla": "max recall s.t. P>=0.40 (umbral OOF)",
-   "precision": 0.4,
-   "recall": 0.9025,
-   "f1": 0.5543,
+   "precision": 0.4001,
+   "recall": 0.8942,
+   "f1": 0.5529,
    "n_dias": 2040,
    "dias_spike": 605
   }

@@ -39,10 +39,11 @@ from module1.src.train.spikes_dia_cv import (construir_dataset_dia,
 
 BLOQUES = ["pico", "resto", "valle"]
 
-# Set de G (sin cambios) + 3 lags de presencia de bloque
+# Set de G (con temps de D-1 por H2: la máxima de D no se conoce a las 03:00)
+# + 3 lags de presencia de bloque
 FEATS_N = ["spikes_ayer", "spikes_tarde_ayer", "spikes_7d",
            "cm_max_ayer_rel", "cm_tarde_ayer_rel", "dem_prev_max",
-           "temp_gba_max", "temp_cba_max", "temp_ros_max"]
+           "temp_gba_max_ayer", "temp_cba_max_ayer", "temp_ros_max_ayer"]
 FEATS_C = ["dow", "mes", "feriado", "es_fin_de_semana"]
 FEATS_B = ["pico_ayer", "resto_ayer", "valle_ayer"]
 

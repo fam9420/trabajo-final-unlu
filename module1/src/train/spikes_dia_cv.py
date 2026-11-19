@@ -11,7 +11,8 @@ Features (todas disponibles a la emisión):
 - episodio: spikes_ayer (n), spikes_tarde_ayer (n 18-23), spikes_7d
 - nivel: cm_max_ayer_rel, cm_tarde_ayer_rel (vs mediana rolling 720 h)
 - demanda: dem_prev_max del dia D (PD de D, publica 02:13)
-- clima: max de temp GBA/CBA/Ros del dia D (ERA5; skew train/serve documentado)
+- clima: max de temp GBA/CBA/Ros de D-1 (H2: la máxima de D no se conoce a
+  las 03:00; antes se usaba la de D y eso era información futura)
 - calendario: dow, mes, feriado, es_fin_de_semana
 
 Referencias: reglas dia-naive ("ayer >=1 spike", "ayer >=6") + agregación
@@ -99,6 +100,10 @@ def construir_dataset_dia(base: pd.DataFrame) -> pd.DataFrame:
     dia["temp_gba_max"] = g["temp_gba_c"].max()
     dia["temp_cba_max"] = g["temp_cba_c"].max()
     dia["temp_ros_max"] = g["temp_ros_c"].max()
+    # H2 (revisión): a las 03:00 de D no se conoce la temp máxima de D (es
+    # información futura). El modelo usa la máxima de D-1, disponible.
+    for c in ("temp_gba_max", "temp_cba_max", "temp_ros_max"):
+        dia[f"{c}_ayer"] = dia[c].shift(1)
     dia["feriado"] = g["feriado"].max()
     dia["es_fin_de_semana"] = g["es_fin_de_semana"].max()
     primeros = g["timestamp"].min()
@@ -120,7 +125,7 @@ def main() -> None:
 
     FEATS_N = ["spikes_ayer", "spikes_tarde_ayer", "spikes_7d",
                "cm_max_ayer_rel", "cm_tarde_ayer_rel", "dem_prev_max",
-               "temp_gba_max", "temp_cba_max", "temp_ros_max"]
+               "temp_gba_max_ayer", "temp_cba_max_ayer", "temp_ros_max_ayer"]
     FEATS_C = ["dow", "mes", "feriado", "es_fin_de_semana"]
     cols_full = FEATS_N + FEATS_C
     mask = dia[cols_full].notna().all(axis=1) & dia["y_dia"].notna()

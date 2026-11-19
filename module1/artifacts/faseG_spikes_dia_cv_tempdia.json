@@ -1,0 +1,61 @@
+{
+ "marco": "dia (emision 03:00, pronostica D)",
+ "p_objetivo": 0.4,
+ "n_dias": 2448,
+ "dias_spike": 683,
+ "prevalencia_dia": 0.279,
+ "referencias": {
+  "NB_base_rate": {
+   "pr_auc": 0.279,
+   "umbral": 0.279,
+   "regla": "regla fija, sin umbral",
+   "precision": 0.279,
+   "recall": 1.0,
+   "f1": 0.4363,
+   "n_dias": 2448,
+   "dias_spike": 683
+  },
+  "NB_persist_ayer>=1": {
+   "pr_auc": 0.4687,
+   "umbral": 1.0,
+   "regla": "regla fija, sin umbral",
+   "precision": 0.5965,
+   "recall": 0.5974,
+   "f1": 0.5969,
+   "n_dias": 2448,
+   "dias_spike": 683
+  },
+  "NB_persist_ayer>=6": {
+   "pr_auc": 0.4361,
+   "umbral": 1.0,
+   "regla": "regla fija, sin umbral",
+   "precision": 0.7151,
+   "recall": 0.3602,
+   "f1": 0.4791,
+   "n_dias": 2448,
+   "dias_spike": 683
+  }
+ },
+ "modelos": {
+  "logit": {
+   "pr_auc": 0.6726,
+   "umbral": 0.3128,
+   "regla": "max recall s.t. P>=0.40 (umbral OOF)",
+   "precision": 0.4002,
+   "recall": 0.8612,
+   "f1": 0.5464,
+   "n_dias": 2040,
+   "dias_spike": 605
+  },
+  "rf": {
+   "pr_auc": 0.6889,
+   "umbral": 0.2193,
+   "regla": "max recall s.t. P>=0.40 (umbral OOF)",
+   "precision": 0.4,
+   "recall": 0.9025,
+   "f1": 0.5543,
+   "n_dias": 2040,
+   "dias_spike": 605
+  }
+ }
+}

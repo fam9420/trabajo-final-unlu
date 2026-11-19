@@ -9,7 +9,8 @@ el plan (`docs/plan-modulo1.md`) referencia este documento y no repite los crite
 - Fuente: `pub-svc/public/especial/costoMarginal` (hora 1-24, publicada D+1).
 - Evidencia EDA: el precio sancionado (`PRECIOS_MERCADO_DEF`) está administrado y
   plano — mediana 13.554 y máx 14.669 $/MWh (max/med ≈ 1.08), capado desde
-  2026-02 — mientras el CM operado llega a 778.110 $/MWh (13× su mediana) y
+  2026-02 — mientras el CM operado llega a 778.110 $/MWh (**33× su mediana de la
+  ventana extendida, 23.576**; con la ventana 2024-2026 original era 13×) y
   correlaciona con la demanda (r=0.43 vs 0.10 del DEF).
 - Consecuencia: el DEF se guarda como serie de **contexto de régimen** (no
   feature) y el target sigue al CM, según el spec del programa.
@@ -19,7 +20,10 @@ el plan (`docs/plan-modulo1.md`) referencia este documento y no repite los crite
 
 ## 2) Período de análisis y hold-out
 
-- Dataset: 2024-10-08 → 2026-09-29, 17.242 h (722 días). Warm-up: lo fija
+- Dataset: **2019-10-01 → 2026-09-29** (ventana extendida, ver §6): serie horaria
+  continua de ~61.000 h; el dataset procesado con features completas queda en
+  ~58.454 filas de train (hasta 2026-06-30) por el warm-up de los rezagos.
+  Warm-up: lo fija
   `cm_lag168` (7 días) y `banda_lag24` (~8 días: ventana mínima de 168 h + 24);
   la media de demanda usa min_periods=72 (3 días) pero no es la restricción
   vinculante.
@@ -58,6 +62,13 @@ horas de D** (horizonte 0-21 h). A esa hora está publicado: el CM de D-1
 - `demanda_prevista_mw` del día D sí está publicada (PD de D, 02:13). Caveat:
   el valor archivado puede ser la última reprogramación del día, no el primer
   programa — limitación documentada, no fuga dura.
+  **Verificación (H6 de la revisión, 2026-10-28):** la comparación directa
+  contra la programación diaria no es posible porque `precioMercadoPD` no
+  publica demanda (solo hora/área/máquina/precio). Evidencia indirecta:
+  sobre 240 h de 10 días, el error `demandaPrevista` vs `demandaReal` archivado
+  es 1,82% medio / 1,55% mediana / 4,29% p95 — magnitud consistente con un
+  pronóstico day-ahead, no con una revisión a posteriori (que tendería a ~0%).
+  Queda como evidencia indirecta, no como prueba.
 - **Baseline ingenuo: banda(t-24)** ("la banda de ayer a la misma hora", como
   dice el spec) y **banda(t-168)** reportada como segunda referencia
   (mismo día de la semana anterior).
@@ -80,7 +91,7 @@ disponible, ese marco no es defendible; el day-of sí.
 - Costo: la banda deja de tener lectura en $/MWh absoluto; la lectura absoluta
   queda disponible vía `global_ref_train` en `thresholds.json`.
 - **Spike**: p95 rolling (≥5% de casos en train; p99 descartado: 1%/152 h débil).
-- Balance train: Bajo 30.3% · Medio 30.4% · Alto 28.5% · Spike 10.8%.
+- Balance train (ventana extendida, 58.454 filas): Bajo 33,3% · Medio 29,2% · Alto 28,5% · Spike 9,0%.
 - Regla + referencias congeladas en `module1/config/thresholds.json` (es regla +
   referencias, no valores únicos — consultable por M2/M4 en runtime).
 
@@ -361,6 +372,14 @@ de gas (sin serie completa), estimación de hidraulicidad desde reanálisis
 
 ## 11) Resultados de Fase 4 — hold-out honesto (2026-10-15)
 
+> **Caveat H2 (revisión):** las features de temperatura son de la misma hora
+> (reanálisis ERA5 ≈ temperatura real), no disponibles a las 03:00 de D. En
+> operación se serviría con pronóstico (~1-2 °C de error). La sensibilidad
+> medida en CV (§16) muestra que ese error **no altera materialmente** las
+> métricas (±0,005); aun así, los números de este §11 se leen como "con
+> temperatura perfecta" (levemente optimistas). El hold-out **no se re-corrió**
+> (disciplina de un solo uso).
+
 Hold-out: 2026-07-01 → 2026-09-29 (2.184 h, invierno — temporada de
 restricción de gas). Configuración congelada de Fase 3 (sin re-tuning), set
 **sin hidro** (decisión §10). Artefacto: `fase4_holdout.json` (incluye
@@ -557,7 +576,7 @@ despliegue M2 — el backtest del M1 NO se reabre (§11/§12 quedan congelados),
 y la confirmación del F+H en hold-out corre por el mismo camino de
 preregistro propio que §13.
 
-## 14) Experimento G (CV-only, 2026-10-15): clasificador de DÍA — "¿habrá ≥1 Spike mañana?"
+## 14) Experimento G (CV-only, 2026-10-15; **re-corrido el 2026-10-28 por H2**): clasificador de DÍA — "¿habrá ≥1 Spike mañana?"
 
 Formulación estándar de la literatura (spike days): colapsar las 24 horas
 en un evento binario diario. Motivo medido: mejora la prevalencia (27,9%
@@ -565,7 +584,9 @@ de los 2.448 días de train tuvieron ≥1 Spike — vs 9,0% horario) → mucho
 mejor potencia estadística. Target emitido a las ~03:00 de D (misma física
 de publicación); features agregadas al día: episodio (spikes_ayer,
 spikes_tarde_ayer, spikes_7d), nivel (cm_max_ayer_rel, cm_tarde_ayer_rel
-vs mediana rolling), demanda prevista máx de D, temps máx de D, calendario.
+vs mediana rolling), demanda prevista máx de D, **temps máx de D-1** (H2:
+la máxima del propio día D no se conoce a las 03:00; la corrida original usaba
+la de D y quedó archivada en `faseG_spikes_dia_cv_tempdia.json`) y calendario.
 Misma disciplina que F/F+H: CV-only, configs congeladas, hold-out intacto.
 Artefacto `faseG_spikes_dia_cv.json`, script `spikes_dia_cv.py`.
 
@@ -574,13 +595,15 @@ Artefacto `faseG_spikes_dia_cv.json`, script `spikes_dia_cv.py`.
 | base rate | 0.279 | 0.279 | 1.000 | 0.436 |
 | persist "ayer ≥1 spike" | 0.469 | **0.597** | 0.597 | **0.597** |
 | persist "ayer ≥6 spikes" | 0.436 | 0.715 | 0.360 | 0.479 |
-| logit | 0.673 | 0.400 | 0.861 | 0.546 |
-| RF | **0.689** | 0.400 | 0.902 | 0.554 |
+| logit | 0.673 | 0.400 | 0.855 | 0.545 |
+| RF | **0.675** | 0.400 | 0.894 | 0.553 |
 
 Lectura:
-1. **Mejor resultado de todo el M1**: AUC 0.69 vs 0.47 del naive diario
-   (+0.22) — el day-level es la formulación con más señal aprovechable del
-   conjunto de features disponible.
+1. **Mejor resultado de todo el M1**: AUC 0.67 vs 0.47 del naive diario
+   (+0.20) — el day-level es la formulación con más señal aprovechable del
+   conjunto de features disponible. Corregido el look-ahead de temperatura
+   (de 0.689 con temp máx de D a 0.675 con temp de D-1): **la señal no
+   dependía de ese atajo**.
 2. Nuance honesto de coeficiente: el F1 OOF del punto P≥0.40 (0.55) queda
    DEBAJO del F1 del naive (0.597) porque la regla prioriza recall (0.90);
    a precisión ~0.7 la curva del modelo debe seguir evaluándose (que la
@@ -631,7 +654,7 @@ y Valle domina apenas 26 días (3.8%) → un argmax sería forzado. Se formula c
   el backtest de §11/§12. Artefacto `faseG2_spikes_bloques_cv.json`, script
   `spikes_bloques_cv.py`.
 
-### Resultado G2 (2026-11-17, corrida única — sin re-tuneo)
+### Resultado G2 (2026-11-17; **re-corrido el 2026-10-28 por H2 con temps de D-1** — sin re-tuneo)
 
 Artefacto `faseG2_spikes_bloques_cv.json`; reproduce
 `module1/src/train/spikes_bloques_cv.py`. OOF `TimeSeriesSplit(5)`, n=2.040 días
@@ -639,16 +662,16 @@ Artefacto `faseG2_spikes_bloques_cv.json`; reproduce
 
 | bloque | positivos OOF | base rate | persist ayer | logit | RF | Δ vs persist |
 |---|---|---|---|---|---|---|
-| Pico | 468 (22,9%) | 0.229 | 0.417 | 0.564 | **0.606** | logit +0.147 / RF +0.189 |
-| Resto | 420 (20,6%) | 0.206 | 0.377 | **0.603** | 0.589 | logit +0.226 / RF +0.212 |
-| Valle | 196 (9,6%) | 0.096 | 0.284 | 0.408 | **0.482** | logit +0.124 / RF +0.198 |
+| Pico | 468 (22,9%) | 0.229 | 0.417 | 0.572 | **0.590** | logit +0.156 / RF +0.173 |
+| Resto | 420 (20,6%) | 0.206 | 0.377 | **0.604** | 0.585 | logit +0.226 / RF +0.208 |
+| Valle | 196 (9,6%) | 0.096 | 0.284 | 0.404 | **0.472** | logit +0.120 / RF +0.188 |
 
 Lectura:
 1. **Los tres bloques baten a su persistencia** (+0.12 a +0.23 de PR-AUC): el
    bloque tarifario sí tiene señal anticipable más allá de "ayer hubo spike en
    el bloque". La formulación multietiqueta era la correcta (el argmax 3-clases
    habría quedado dominado por el 57,6% de días mixtos).
-2. **Pico y Resto**: PR-AUC 0.56-0.61, del orden de G (0.69) pero con target
+2. **Pico y Resto**: PR-AUC 0.57-0.60, del orden de G (0.67) pero con target
    más específico → candidatos primarios del tool M4. RF gana en Pico; logit en
    Resto (no hay un modelo único dominante; para M4 se puede usar RF en
    pico/valle y logit en resto, o mantener ambos).
@@ -672,8 +695,8 @@ script con `python -m module1.src.train.spikes_bloques_cv --sin-valle`.
 
 | bloque | G2 (con valle) logit/RF | G2b (sin valle) logit/RF | Δ |
 |---|---|---|---|
-| Pico | 0.564 / 0.606 | 0.573 / 0.604 | +0.009 / −0.003 |
-| Resto | 0.603 / 0.589 | 0.604 / 0.594 | +0.002 / +0.005 |
+| Pico | 0.572 / 0.590 | 0.578 / 0.592 | +0.005 / +0.002 |
+| Resto | 0.604 / 0.585 | 0.604 / 0.586 | +0.001 / +0.001 |
 
 Conclusión: **sacar valle es neutro** (|Δ| < 0.01 en los cuatro casos). La
 información de valle no aporta a Pico/Resto, y el bloque Valle tampoco mejora
@@ -689,3 +712,24 @@ de G2). Salida del tool M4: `P(spike en pico)` + `P(spike en resto)` +
 P≥0.40. El hold-out de G2/G2b y la confirmación de G2b corren, como en F/G,
 en el despliegue M2 con preregistro propio y re-entrenamiento — el backtest
 del M1 NO se reabre.
+
+## 16) Sensibilidad a la temperatura (H2 de la revisión, 2026-10-28)
+
+El modelo (y G/G2) se entrenó con reanálisis ERA5 (≈ temperatura real) y en
+operación se servirá con pronóstico. Para acotar ese skew se re-corrió la CV
+(marco t-24, n=58.454) con ruido en las tres temperaturas, en dos modos:
+(i) i.i.d. por hora, (ii) **sesgo diario** por ciudad aplicado a todas las
+horas del día (modelo más realista de sesgo de pronóstico). σ = 2 °C, 3 seeds.
+Artefacto aseH_sensibilidad_temp_cv.json, script sensitivity_temp_cv.py.
+CV-only; hold-out intacto.
+
+| modelo | baseline bacc / f1 | i.i.d. Δbacc / Δf1 | sesgo diario Δbacc / Δf1 |
+|---|---|---|---|
+| logit | 0.5192 / 0.4935 | +0.0005 / +0.0019 | +0.0008 / +0.0020 |
+| RF | 0.5016 / 0.5072 | +0.0032 / +0.0048 | +0.0022 / +0.0035 |
+
+Conclusión: **el error de pronóstico de temperatura (±2 °C) no degrada las
+métricas** (Δ ≤ 0,005, del orden del ruido). La temperatura aporta poco (lo
+consistente con el balance de features y con que la persistencia domine): el
+skew train/serve queda **acotado y no invalida** los resultados reportados.
+La mitigación prometida en §4/§10.2.3 queda así **ejecutada y documentada**.

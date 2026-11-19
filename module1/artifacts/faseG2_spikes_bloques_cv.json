@@ -42,28 +42,28 @@
    },
    "modelos": {
     "logit": {
-     "pr_auc": 0.5642,
-     "umbral": 0.4383,
+     "pr_auc": 0.5724,
+     "umbral": 0.4221,
      "regla": "max recall s.t. P>=0.40 (umbral OOF)",
-     "precision": 0.4002,
-     "recall": 0.7543,
-     "f1": 0.523,
+     "precision": 0.4,
+     "recall": 0.7607,
+     "f1": 0.5243,
      "n_dias": 2040,
      "dias_spike": 468
     },
     "rf": {
-     "pr_auc": 0.6062,
-     "umbral": 0.2938,
+     "pr_auc": 0.5903,
+     "umbral": 0.3159,
      "regla": "max recall s.t. P>=0.40 (umbral OOF)",
-     "precision": 0.4,
-     "recall": 0.8034,
-     "f1": 0.5341,
+     "precision": 0.4002,
+     "recall": 0.7585,
+     "f1": 0.524,
      "n_dias": 2040,
      "dias_spike": 468
     }
    },
-   "delta_logit_vs_persist": 0.1473,
-   "delta_rf_vs_persist": 0.1893
+   "delta_logit_vs_persist": 0.1555,
+   "delta_rf_vs_persist": 0.1734
   },
   "resto": {
    "n_dias_oof": 2040,
@@ -93,28 +93,28 @@
    },
    "modelos": {
     "logit": {
-     "pr_auc": 0.6029,
-     "umbral": 0.4195,
+     "pr_auc": 0.6035,
+     "umbral": 0.4267,
      "regla": "max recall s.t. P>=0.40 (umbral OOF)",
-     "precision": 0.4,
-     "recall": 0.8429,
-     "f1": 0.5425,
+     "precision": 0.4002,
+     "recall": 0.831,
+     "f1": 0.5402,
      "n_dias": 2040,
      "dias_spike": 420
     },
     "rf": {
-     "pr_auc": 0.5888,
-     "umbral": 0.311,
+     "pr_auc": 0.5846,
+     "umbral": 0.3302,
      "regla": "max recall s.t. P>=0.40 (umbral OOF)",
-     "precision": 0.4,
-     "recall": 0.8286,
-     "f1": 0.5395,
+     "precision": 0.4002,
+     "recall": 0.8071,
+     "f1": 0.5351,
      "n_dias": 2040,
      "dias_spike": 420
     }
    },
-   "delta_logit_vs_persist": 0.2258,
-   "delta_rf_vs_persist": 0.2117
+   "delta_logit_vs_persist": 0.2264,
+   "delta_rf_vs_persist": 0.2075
   },
   "valle": {
    "n_dias_oof": 2040,
@@ -144,28 +144,28 @@
    },
    "modelos": {
     "logit": {
-     "pr_auc": 0.4083,
-     "umbral": 0.7352,
+     "pr_auc": 0.404,
+     "umbral": 0.7281,
      "regla": "max recall s.t. P>=0.40 (umbral OOF)",
-     "precision": 0.4,
-     "recall": 0.6224,
-     "f1": 0.487,
+     "precision": 0.4007,
+     "recall": 0.6276,
+     "f1": 0.4891,
      "n_dias": 2040,
      "dias_spike": 196
     },
     "rf": {
-     "pr_auc": 0.4824,
-     "umbral": 0.4765,
+     "pr_auc": 0.4723,
+     "umbral": 0.4788,
      "regla": "max recall s.t. P>=0.40 (umbral OOF)",
      "precision": 0.4,
-     "recall": 0.6327,
-     "f1": 0.4901,
+     "recall": 0.602,
+     "f1": 0.4807,
      "n_dias": 2040,
      "dias_spike": 196
     }
    },
-   "delta_logit_vs_persist": 0.1239,
-   "delta_rf_vs_persist": 0.198
+   "delta_logit_vs_persist": 0.1196,
+   "delta_rf_vs_persist": 0.1879
   }
  }
 }

@@ -1,0 +1,4 @@
+image:
+  repository: model
+  tag: local
+  pullPolicy: Never

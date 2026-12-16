@@ -1,0 +1,133 @@
+# CI: tests del modelo, build + smoke test de la imagen y, en push a main o tag vX.Y.Z,
+# push a Artifact Registry autenticado por Workload Identity Federation (OIDC, sin claves).
+#
+# Repository variables (Settings > Secrets and variables > Actions > Variables):
+#   GCP_PROJECT_ID
+#   GCP_WORKLOAD_IDENTITY_PROVIDER   projects/<N>/locations/global/workloadIdentityPools/<pool>/providers/<provider>
+#   GCP_SERVICE_ACCOUNT              ci-artifact-writer@<project>.iam.gserviceaccount.com
+#   GCP_REGION                       (opcional, default us-central1)
+#   AR_REPOSITORY                    (opcional, default trabajo-final)
+name: ci
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - name: pytest model
+        working-directory: model
+        run: uv run --python 3.12 --with-requirements requirements.txt --with pytest --with httpx pytest -q
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: docker build model
+        run: docker build -t "model:${{ github.sha }}" ./model
+      - name: Smoke test (GET /healthz)
+        env:
+          IMAGE: model:${{ github.sha }}
+        run: |
+          docker run -d --name smoke -p "8081:8081" "$IMAGE"
+          if ! curl -sf --retry 30 --retry-delay 1 --retry-all-errors "http://localhost:8081/healthz"; then
+            echo "::error::the container did not answer /healthz. Its logs:"
+            docker logs smoke
+            exit 1
+          fi
+          docker rm -f smoke
+
+  publish:
+    if: github.event_name == 'push' && vars.GCP_PROJECT_ID != ''
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      REGION: ${{ vars.GCP_REGION || 'us-central1' }}
+      AR_REPO: ${{ vars.AR_REPOSITORY || 'trabajo-final' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check repository variables
+        env:
+          WIP: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          SA: ${{ vars.GCP_SERVICE_ACCOUNT }}
+        run: |
+          [ -n "$SA" ] || { echo "::error::repository variable GCP_SERVICE_ACCOUNT is empty"; exit 1; }
+          case "$WIP" in
+            projects/*/locations/global/workloadIdentityPools/*/providers/*) ;;
+            *) echo "::error::GCP_WORKLOAD_IDENTITY_PROVIDER must be the full name"; exit 1 ;;
+          esac
+
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+
+      - name: Build and push model
+        env:
+          IMAGE: ${{ env.REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${{ env.AR_REPO }}/model
+        run: |
+          mapfile -t refs < <(./scripts/compute-tags.sh "$IMAGE" "$GITHUB_SHA" "$GITHUB_REF")
+          args=()
+          for r in "${refs[@]}"; do args+=(-t "$r"); done
+          docker build "${args[@]}" ./model
+          for r in "${refs[@]}"; do docker push "$r"; echo "pushed $r"; done
+
+  build-jobs:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: docker build jobs
+        run: docker build -f model/lifecycle/Dockerfile -t "jobs:${{ github.sha }}" .
+
+  publish-jobs:
+    if: github.event_name == 'push' && vars.GCP_PROJECT_ID != ''
+    needs: build-jobs
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      REGION: ${{ vars.GCP_REGION || 'us-central1' }}
+      AR_REPO: ${{ vars.AR_REPOSITORY || 'trabajo-final' }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+      - name: Build and push jobs
+        env:
+          IMAGE: ${{ env.REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${{ env.AR_REPO }}/jobs
+        run: |
+          mapfile -t refs < <(./scripts/compute-tags.sh "$IMAGE" "$GITHUB_SHA" "$GITHUB_REF")
+          args=()
+          for r in "${refs[@]}"; do args+=(-t "$r"); done
+          docker build -f model/lifecycle/Dockerfile "${args[@]}" .
+          for r in "${refs[@]}"; do docker push "$r"; echo "pushed $r"; done

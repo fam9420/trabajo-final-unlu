@@ -1,0 +1,2 @@
+# Bundle real del detector (generado por module1/src/train/export_detector.py).
+# El .joblib se hornea en la imagen; este .gitkeep asegura que la carpeta exista.

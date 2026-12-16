@@ -1,0 +1,424 @@
+{
+ "preregistro": "reusa umbrales congelados de la CV OOF; un solo disparo sobre Octubre 2026",
+ "train_hasta": "2026-06-30",
+ "holdout": "2026-10-01 -> 2026-10-31 (fresco, nunca tocado)",
+ "g": {
+  "n_dias_oct": 31,
+  "dias_spike_oct": 7,
+  "prevalencia_oct": 0.2258,
+  "referencias": {
+   "NB_base_rate": {
+    "regla": "base rate (siempre alarma)",
+    "pr_auc": 0.2258,
+    "precision": 0.2258,
+    "recall": 1.0,
+    "f1": 0.3684,
+    "conteos": {
+     "TP": 7,
+     "FP": 24,
+     "FN": 0,
+     "alarmas": 31,
+     "spikes_reales": 7
+    }
+   },
+   "NB_persist_ayer>=1": {
+    "regla": "ayer >=1 spike",
+    "pr_auc": 0.4777,
+    "precision": 0.6667,
+    "recall": 0.5714,
+    "f1": 0.6154,
+    "conteos": {
+     "TP": 4,
+     "FP": 2,
+     "FN": 3,
+     "alarmas": 6,
+     "spikes_reales": 7
+    }
+   },
+   "NB_persist_ayer>=6": {
+    "regla": "ayer >=6 spikes",
+    "pr_auc": 0.3364,
+    "precision": 1.0,
+    "recall": 0.1429,
+    "f1": 0.25,
+    "conteos": {
+     "TP": 1,
+     "FP": 0,
+     "FN": 6,
+     "alarmas": 1,
+     "spikes_reales": 7
+    }
+   }
+  },
+  "modelos": {
+   "logit": {
+    "regla": "umbral congelado OOF (0.3028)",
+    "pr_auc": 0.5943,
+    "precision": 0.2917,
+    "recall": 1.0,
+    "f1": 0.4516,
+    "conteos": {
+     "TP": 7,
+     "FP": 17,
+     "FN": 0,
+     "alarmas": 24,
+     "spikes_reales": 7
+    }
+   },
+   "rf": {
+    "regla": "umbral congelado OOF (0.227)",
+    "pr_auc": 0.5307,
+    "precision": 0.3684,
+    "recall": 1.0,
+    "f1": 0.5385,
+    "conteos": {
+     "TP": 7,
+     "FP": 12,
+     "FN": 0,
+     "alarmas": 19,
+     "spikes_reales": 7
+    }
+   }
+  }
+ },
+ "g2": {
+  "n_dias_oct": 31,
+  "bloques": {
+   "pico": {
+    "positivos_oct": 7,
+    "prevalencia_oct": 0.2258,
+    "referencias": {
+     "NB_base_rate": {
+      "regla": "base rate (siempre alarma)",
+      "pr_auc": 0.2258,
+      "precision": 0.2258,
+      "recall": 1.0,
+      "f1": 0.3684,
+      "conteos": {
+       "TP": 7,
+       "FP": 24,
+       "FN": 0,
+       "alarmas": 31,
+       "spikes_reales": 7
+      }
+     },
+     "NB_persist_pico_ayer": {
+      "regla": "ayer >=1 spike en pico",
+      "pr_auc": 0.4777,
+      "precision": 0.6667,
+      "recall": 0.5714,
+      "f1": 0.6154,
+      "conteos": {
+       "TP": 4,
+       "FP": 2,
+       "FN": 3,
+       "alarmas": 6,
+       "spikes_reales": 7
+      }
+     }
+    },
+    "modelos": {
+     "logit": {
+      "regla": "umbral congelado OOF (0.4221)",
+      "pr_auc": 0.625,
+      "precision": 0.5714,
+      "recall": 0.5714,
+      "f1": 0.5714,
+      "conteos": {
+       "TP": 4,
+       "FP": 3,
+       "FN": 3,
+       "alarmas": 7,
+       "spikes_reales": 7
+      }
+     },
+     "rf": {
+      "regla": "umbral congelado OOF (0.3159)",
+      "pr_auc": 0.5533,
+      "precision": 0.4615,
+      "recall": 0.8571,
+      "f1": 0.6,
+      "conteos": {
+       "TP": 6,
+       "FP": 7,
+       "FN": 1,
+       "alarmas": 13,
+       "spikes_reales": 7
+      }
+     }
+    },
+    "delta_logit_vs_persist": 0.1473,
+    "delta_rf_vs_persist": 0.0756
+   },
+   "resto": {
+    "positivos_oct": 1,
+    "prevalencia_oct": 0.0323,
+    "referencias": {
+     "NB_base_rate": {
+      "regla": "base rate (siempre alarma)",
+      "pr_auc": 0.0323,
+      "precision": 0.0323,
+      "recall": 1.0,
+      "f1": 0.0625,
+      "conteos": {
+       "TP": 1,
+       "FP": 30,
+       "FN": 0,
+       "alarmas": 31,
+       "spikes_reales": 1
+      }
+     },
+     "NB_persist_resto_ayer": {
+      "regla": "ayer >=1 spike en resto",
+      "pr_auc": 0.0323,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": null,
+      "conteos": {
+       "TP": 0,
+       "FP": 1,
+       "FN": 1,
+       "alarmas": 1,
+       "spikes_reales": 1
+      }
+     }
+    },
+    "modelos": {
+     "logit": {
+      "regla": "umbral congelado OOF (0.4267)",
+      "pr_auc": 0.0385,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": null,
+      "conteos": {
+       "TP": 0,
+       "FP": 6,
+       "FN": 1,
+       "alarmas": 6,
+       "spikes_reales": 1
+      }
+     },
+     "rf": {
+      "regla": "umbral congelado OOF (0.3302)",
+      "pr_auc": 0.0714,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": null,
+      "conteos": {
+       "TP": 0,
+       "FP": 5,
+       "FN": 1,
+       "alarmas": 5,
+       "spikes_reales": 1
+      }
+     }
+    },
+    "delta_logit_vs_persist": 0.0062,
+    "delta_rf_vs_persist": 0.0391
+   },
+   "valle": {
+    "positivos_oct": 0,
+    "prevalencia_oct": 0.0,
+    "referencias": {
+     "NB_base_rate": {
+      "regla": "base rate (siempre alarma)",
+      "pr_auc": 0.0,
+      "precision": 0.0,
+      "recall": null,
+      "f1": null,
+      "conteos": {
+       "TP": 0,
+       "FP": 31,
+       "FN": 0,
+       "alarmas": 31,
+       "spikes_reales": 0
+      }
+     },
+     "NB_persist_valle_ayer": {
+      "regla": "ayer >=1 spike en valle",
+      "pr_auc": 0.0,
+      "precision": null,
+      "recall": null,
+      "f1": null,
+      "conteos": {
+       "TP": 0,
+       "FP": 0,
+       "FN": 0,
+       "alarmas": 0,
+       "spikes_reales": 0
+      }
+     }
+    },
+    "modelos": {
+     "logit": {
+      "regla": "umbral congelado OOF (0.7281)",
+      "pr_auc": 0.0,
+      "precision": 0.0,
+      "recall": null,
+      "f1": null,
+      "conteos": {
+       "TP": 0,
+       "FP": 2,
+       "FN": 0,
+       "alarmas": 2,
+       "spikes_reales": 0
+      }
+     },
+     "rf": {
+      "regla": "umbral congelado OOF (0.4788)",
+      "pr_auc": 0.0,
+      "precision": null,
+      "recall": null,
+      "f1": null,
+      "conteos": {
+       "TP": 0,
+       "FP": 0,
+       "FN": 0,
+       "alarmas": 0,
+       "spikes_reales": 0
+      }
+     }
+    },
+    "delta_logit_vs_persist": 0.0,
+    "delta_rf_vs_persist": 0.0
+   }
+  }
+ },
+ "g2b": {
+  "n_dias_oct": 31,
+  "bloques": {
+   "pico": {
+    "positivos_oct": 7,
+    "prevalencia_oct": 0.2258,
+    "referencias": {
+     "NB_base_rate": {
+      "regla": "base rate (siempre alarma)",
+      "pr_auc": 0.2258,
+      "precision": 0.2258,
+      "recall": 1.0,
+      "f1": 0.3684,
+      "conteos": {
+       "TP": 7,
+       "FP": 24,
+       "FN": 0,
+       "alarmas": 31,
+       "spikes_reales": 7
+      }
+     },
+     "NB_persist_pico_ayer": {
+      "regla": "ayer >=1 spike en pico",
+      "pr_auc": 0.4777,
+      "precision": 0.6667,
+      "recall": 0.5714,
+      "f1": 0.6154,
+      "conteos": {
+       "TP": 4,
+       "FP": 2,
+       "FN": 3,
+       "alarmas": 6,
+       "spikes_reales": 7
+      }
+     }
+    },
+    "modelos": {
+     "logit": {
+      "regla": "umbral congelado OOF (0.4228)",
+      "pr_auc": 0.6059,
+      "precision": 0.5714,
+      "recall": 0.5714,
+      "f1": 0.5714,
+      "conteos": {
+       "TP": 4,
+       "FP": 3,
+       "FN": 3,
+       "alarmas": 7,
+       "spikes_reales": 7
+      }
+     },
+     "rf": {
+      "regla": "umbral congelado OOF (0.3173)",
+      "pr_auc": 0.6186,
+      "precision": 0.3636,
+      "recall": 0.5714,
+      "f1": 0.4444,
+      "conteos": {
+       "TP": 4,
+       "FP": 7,
+       "FN": 3,
+       "alarmas": 11,
+       "spikes_reales": 7
+      }
+     }
+    },
+    "delta_logit_vs_persist": 0.1282,
+    "delta_rf_vs_persist": 0.1409
+   },
+   "resto": {
+    "positivos_oct": 1,
+    "prevalencia_oct": 0.0323,
+    "referencias": {
+     "NB_base_rate": {
+      "regla": "base rate (siempre alarma)",
+      "pr_auc": 0.0323,
+      "precision": 0.0323,
+      "recall": 1.0,
+      "f1": 0.0625,
+      "conteos": {
+       "TP": 1,
+       "FP": 30,
+       "FN": 0,
+       "alarmas": 31,
+       "spikes_reales": 1
+      }
+     },
+     "NB_persist_resto_ayer": {
+      "regla": "ayer >=1 spike en resto",
+      "pr_auc": 0.0323,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": null,
+      "conteos": {
+       "TP": 0,
+       "FP": 1,
+       "FN": 1,
+       "alarmas": 1,
+       "spikes_reales": 1
+      }
+     }
+    },
+    "modelos": {
+     "logit": {
+      "regla": "umbral congelado OOF (0.4271)",
+      "pr_auc": 0.0385,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": null,
+      "conteos": {
+       "TP": 0,
+       "FP": 6,
+       "FN": 1,
+       "alarmas": 6,
+       "spikes_reales": 1
+      }
+     },
+     "rf": {
+      "regla": "umbral congelado OOF (0.3351)",
+      "pr_auc": 0.0714,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": null,
+      "conteos": {
+       "TP": 0,
+       "FP": 4,
+       "FN": 1,
+       "alarmas": 4,
+       "spikes_reales": 1
+      }
+     }
+    },
+    "delta_logit_vs_persist": 0.0062,
+    "delta_rf_vs_persist": 0.0391
+   }
+  }
+ }
+}

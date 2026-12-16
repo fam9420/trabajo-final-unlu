@@ -1,0 +1,37 @@
+image:
+  # Artifact Registry: <REGION>-docker.pkg.dev/<PROJECT_ID>/trabajo-final/jobs
+  repository: jobs
+  tag: v1
+  pullPolicy: IfNotPresent
+
+data:
+  size: 2Gi
+  storageClass: ""
+
+env:
+  DATABASE_URL: ""
+
+timeZone: "America/Argentina/Buenos_Aires"
+
+# predict (día D en vivo) requiere que la programación (PD) de D ya esté ingerida;
+# ese paso de ingesta de PD es un follow-up. Por eso por defecto queda apagado y
+# se usa `replay` para poblar predicho vs real en histórico.
+predict:
+  enabled: false
+
+exporter:
+  enabled: true
+  port: 8090
+
+schedules:
+  ingest: "30 2 * * *"
+  predict: "15 3 * * *"
+  actuals: "0 5 * * *"
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi

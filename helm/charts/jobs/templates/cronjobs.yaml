@@ -1,0 +1,124 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: jobs-ingest
+  labels:
+    app.kubernetes.io/name: jobs
+spec:
+  schedule: {{ .Values.schedules.ingest | quote }}
+  timeZone: {{ .Values.timeZone | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: jobs
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: ingest
+              image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              args: ["python", "-m", "lifecycle.daily", "ingest", "--days", "3"]
+              {{- if .Values.env.DATABASE_URL }}
+              env:
+                - name: DATABASE_URL
+                  value: "{{ .Values.env.DATABASE_URL }}"
+              {{- end }}
+              resources:
+                {{- toYaml .Values.resources | nindent 16 }}
+              volumeMounts:
+                - name: data
+                  mountPath: /app/data
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: cammesa-data
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: jobs-actuals
+  labels:
+    app.kubernetes.io/name: jobs
+spec:
+  schedule: {{ .Values.schedules.actuals | quote }}
+  timeZone: {{ .Values.timeZone | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: jobs
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: actuals
+              image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              args: ["python", "-m", "lifecycle.daily", "actuals"]
+              {{- if .Values.env.DATABASE_URL }}
+              env:
+                - name: DATABASE_URL
+                  value: "{{ .Values.env.DATABASE_URL }}"
+              {{- end }}
+              resources:
+                {{- toYaml .Values.resources | nindent 16 }}
+              volumeMounts:
+                - name: data
+                  mountPath: /app/data
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: cammesa-data
+{{- if .Values.predict.enabled }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: jobs-predict
+  labels:
+    app.kubernetes.io/name: jobs
+spec:
+  schedule: {{ .Values.schedules.predict | quote }}
+  timeZone: {{ .Values.timeZone | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: jobs
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: predict
+              image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              args: ["python", "-m", "lifecycle.daily", "predict"]
+              {{- if .Values.env.DATABASE_URL }}
+              env:
+                - name: DATABASE_URL
+                  value: "{{ .Values.env.DATABASE_URL }}"
+              {{- end }}
+              resources:
+                {{- toYaml .Values.resources | nindent 16 }}
+              volumeMounts:
+                - name: data
+                  mountPath: /app/data
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: cammesa-data
+{{- end }}

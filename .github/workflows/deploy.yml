@@ -1,0 +1,125 @@
+# CD (manual): terraform (red + GKE + AR) y luego Helm (postgres + model) con un
+# image_tag que ya subió ci.yml.
+#   Actions > deploy > Run workflow > env=dev, image_tag=<sha o vX.Y.Z>, charts="postgres model"
+#
+# Prerequisitos (una vez): correr scripts/bootstrap-gcp.sh y cargar en Variables:
+#   GCP_PROJECT_ID, GCP_WORKLOAD_IDENTITY_PROVIDER, GCP_DEPLOY_SERVICE_ACCOUNT (gh-deployer),
+#   GCP_REGION (default us-central1), GCP_ZONE (default us-central1-a), AR_REPOSITORY
+#   (default trabajo-final). GitHub Environments dev y prod (con required reviewer opcional).
+name: deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      env:
+        description: "Terraform env (dev o prod)"
+        required: true
+        default: dev
+        type: choice
+        options: [dev, prod]
+      image_tag:
+        description: "Tag de imagen subido por ci.yml: sha completo o vX.Y.Z (nunca latest)"
+        required: true
+        type: string
+      charts:
+        description: "Charts a instalar (postgres primero, luego model y jobs)"
+        required: false
+        default: "postgres model jobs"
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+  REGION: ${{ vars.GCP_REGION || 'us-central1' }}
+  ZONE: ${{ vars.GCP_ZONE || 'us-central1-a' }}
+  AR_REPO: ${{ vars.AR_REPOSITORY || 'trabajo-final' }}
+  TF_ENV: ${{ inputs.env }}
+  IMAGE_TAG: ${{ inputs.image_tag }}
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.env }}
+    defaults:
+      run:
+        working-directory: terraform/envs/${{ inputs.env }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check inputs and variables
+        run: |
+          [ -n "$PROJECT_ID" ] || { echo "::error::repository variable GCP_PROJECT_ID is empty"; exit 1; }
+          case "$IMAGE_TAG" in
+            latest|"") echo "::error::image_tag must be a git sha or vX.Y.Z pushed by ci.yml"; exit 1 ;;
+          esac
+
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+
+      - uses: hashicorp/setup-terraform@v3
+
+      - name: terraform init
+        run: terraform init -input=false -backend-config="bucket=${PROJECT_ID}-tfstate"
+
+      - name: terraform plan
+        run: |
+          terraform plan -input=false -out=tfplan \
+            -var="project_id=$PROJECT_ID" \
+            -var="region=$REGION" \
+            -var="zone=$ZONE" \
+            -var="environment=$TF_ENV" \
+            -var="enable_gke=true"
+
+      - name: terraform apply
+        run: terraform apply -input=false tfplan
+
+  helm:
+    needs: terraform
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.env }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/get-gke-credentials@v2
+        with:
+          cluster_name: m2-${{ inputs.env }}-gke
+          location: ${{ env.ZONE }}
+          project_id: ${{ env.PROJECT_ID }}
+
+      - uses: azure/setup-helm@v4
+
+      - name: helm upgrade --install
+        env:
+          CHARTS: ${{ inputs.charts }}
+        run: |
+          for chart in $CHARTS; do
+            [ -d "helm/charts/$chart" ] || { echo "skip $chart (not in helm/charts)"; continue; }
+            if [ "$chart" = model ]; then
+              helm upgrade --install model helm/charts/model \
+                --set image.repository="$REGION-docker.pkg.dev/$PROJECT_ID/$AR_REPO/model" \
+                --set image.tag="$IMAGE_TAG" \
+                --set env.DATABASE_URL="postgresql://m2:changeme@postgres:5432/m2" \
+                --wait --timeout 5m
+            elif [ "$chart" = jobs ]; then
+              helm upgrade --install jobs helm/charts/jobs \
+                --set image.repository="$REGION-docker.pkg.dev/$PROJECT_ID/$AR_REPO/jobs" \
+                --set image.tag="$IMAGE_TAG" \
+                --set env.DATABASE_URL="postgresql://m2:changeme@postgres:5432/m2" \
+                --wait --timeout 5m
+            else
+              helm upgrade --install "$chart" "helm/charts/$chart" --wait --timeout 5m
+            fi
+          done
+          kubectl get pods,svc,hpa,pvc,cronjob

@@ -1,0 +1,52 @@
+{
+ "features": [
+  "spikes_ayer",
+  "spikes_tarde_ayer",
+  "spikes_7d",
+  "cm_max_ayer_rel",
+  "cm_tarde_ayer_rel",
+  "dem_prev_max",
+  "temp_gba_max_ayer",
+  "temp_cba_max_ayer",
+  "temp_ros_max_ayer",
+  "pico_ayer",
+  "resto_ayer",
+  "dow",
+  "mes",
+  "feriado",
+  "es_fin_de_semana"
+ ],
+ "feats_num": [
+  "spikes_ayer",
+  "spikes_tarde_ayer",
+  "spikes_7d",
+  "cm_max_ayer_rel",
+  "cm_tarde_ayer_rel",
+  "dem_prev_max",
+  "temp_gba_max_ayer",
+  "temp_cba_max_ayer",
+  "temp_ros_max_ayer",
+  "pico_ayer",
+  "resto_ayer"
+ ],
+ "feats_cat": [
+  "dow",
+  "mes",
+  "feriado",
+  "es_fin_de_semana"
+ ],
+ "thresholds": {
+  "total": 0.227,
+  "pico": 0.3173,
+  "resto": 0.4271
+ },
+ "choice": {
+  "total": "rf",
+  "pico": "rf",
+  "resto": "logit"
+ },
+ "model_version": "detector-G2b-2026-06-30",
+ "trained_until": "2026-06-30",
+ "n_dias": 2448,
+ "source": "M1-pipeline"
+}

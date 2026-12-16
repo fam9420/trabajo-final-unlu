@@ -1,0 +1,5 @@
+project_id = "TU_PROJECT_ID"
+region     = "us-central1"
+zone       = "us-central1-a"
+environment = "dev"
+enable_gke = true

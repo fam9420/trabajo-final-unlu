@@ -1,0 +1,6 @@
+apiVersion: v2
+name: postgres
+description: Postgres stateful (historial de predicciones, versiones y métricas).
+type: application
+version: 0.1.0
+appVersion: "16"

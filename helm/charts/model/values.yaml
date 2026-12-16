@@ -1,0 +1,28 @@
+image:
+  # Artifact Registry: <REGION>-docker.pkg.dev/<PROJECT_ID>/trabajo-final/model
+  repository: model
+  tag: v1
+  pullPolicy: IfNotPresent
+
+replicaCount: 2
+
+service:
+  port: 8081
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 8
+  targetCPUUtilizationPercentage: 60
+
+# Optional: si está seteado, el servidor registra cada predicción en Postgres.
+env:
+  DATABASE_URL: ""

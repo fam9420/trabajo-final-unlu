@@ -1,0 +1,13 @@
+# Contexto de build de la imagen de jobs (docker build -f model/lifecycle/Dockerfile .).
+.venv/
+.git/
+data/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+*.zip
+*.xlsx
+*.xls
+*.pdf
+*.docx
+*.png

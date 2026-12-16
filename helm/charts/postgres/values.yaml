@@ -1,0 +1,21 @@
+image:
+  repository: postgres
+  tag: "16-alpine"
+  pullPolicy: IfNotPresent
+
+auth:
+  username: m2
+  # DEV ONLY: sobreescribir con --set auth.password=... (nunca usar este valor en prod)
+  password: changeme
+  database: m2
+
+storage:
+  size: 2Gi
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi

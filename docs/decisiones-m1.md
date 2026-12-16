@@ -733,3 +733,58 @@ métricas** (Δ ≤ 0,005, del orden del ruido). La temperatura aporta poco (lo
 consistente con el balance de features y con que la persistencia domine): el
 skew train/serve queda **acotado y no invalida** los resultados reportados.
 La mitigación prometida en §4/§10.2.3 queda así **ejecutada y documentada**.
+
+## 17) Hold-out honesto del detector (G + G2b) — preregistro de despliegue M2 (2026-12-03)
+
+**Escrito ANTES de correr la evaluación.** Cierra la deuda de §13/§14/§14bis: la
+confirmación en hold-out del detector day-level, como decisión de despliegue M2.
+
+- **Hold-out**: 2026-07-01 → 2026-09-29 (invierno; ~91 días), jamás usado en CV ni en
+  la selección de features/estimadores.
+- **Config congelada (sin re-tuning)**: features G2b sin valle (`FEATS_N` +
+  `pico_ayer`/`resto_ayer` + `FEATS_C`); estimadores de `estructuras_dia`:
+  **total=RF, pico=RF, resto=logit** (§14/§14bis).
+- **Umbrales OOF congelados** (regla máx recall s.t. P≥0.40): total **0.227** (RF),
+  pico **0.3173** (RF), resto **0.4271** (logit). NO se recalculan en hold-out.
+- **Métrica primaria**: PR-AUC por target (total/pico/resto).
+- **Secundaria**: P/R/F1 al umbral congelado + conteos TP/FP/FN + frecuencia predicha.
+- **Baselines**: base rate (siempre alarma) y persistencia (`spikes_ayer>=1` para total;
+  `pico_ayer`/`resto_ayer` para los bloques).
+- **Disciplina**: UN solo disparo; ningún resultado del hold-out se usa para re-entrenar,
+  re-elegir modelo ni re-tunear umbrales. Artefacto: `model/artifacts/holdout_detector.json`.
+- **Salvedad de prevalencia**: el hold-out es invierno (más difícil; menos Spike que el
+  train medio). PR-AUC es la lectura que sobrevive el shift; P/R al umbral puede caer por
+  prevalencia y NO se interpreta como degradación.
+- **Si no supera a la persistencia**: se documenta como negativo y NO se reabre el
+  backtest; el despliegue de ese target pasa a persistencia.
+
+### Resultado del hold-out (2026-12-03, un solo disparo)
+
+Artefacto: `model/artifacts/holdout_detector.json`. Hold-out: 91 días
+(2026-07-01 → 2026-09-29). Configuración congelada de §17; umbrales OOF fijos
+(no recalculados).
+
+| target (modelo) | PR-AUC modelo | PR-AUC persist | P | R | F1 | freq_pred |
+|---|---|---|---|---|---|---|
+| total (RF) | **0.5767** | 0.4929 | 0.356 | 0.955 | 0.518 | 0.648 |
+| pico (RF) | **0.6093** | 0.4711 | 0.444 | 0.952 | 0.606 | 0.494 |
+| resto (logit) | **0.4622** | 0.2525 | 0.296 | 0.889 | 0.444 | 0.297 |
+
+Prevalencia en hold-out: total 24,2% · pico 23,1% · resto 9,9%. Persistencia
+(P/R/F1): total 0.636/0.636/0.636 · pico 0.619/0.619/0.619 · resto 0.444/0.444/0.444.
+
+Lectura:
+1. **Métrica primaria (PR-AUC): el modelo le gana a la persistencia en los tres
+   targets** (+0.084 total, +0.138 pico, +0.210 resto). El criterio preregistrado
+   ("supera a la persistencia") se cumple en la métrica primaria.
+2. **Al umbral congelado la precisión cae por prevalencia** (total P=0.356 < 0.40):
+   el umbral 0.227 se fijó en CV y en el hold-out invernal el modelo sobre-predice
+   (freq_pred 0.648 vs prevalencia 0.242). Es exactamente la salvedad registrada:
+   P/R a umbral fijo no es la lectura que sobrevive el shift; PR-AUC sí.
+3. En F1 al umbral congelado, total queda debajo de la persistencia (0.518 vs 0.636);
+   pico/resto quedan a la par (0.606 vs 0.619 · 0.444 vs 0.444), con mucho más
+   recall y menos precisión.
+4. **Consecuencia operativa (sin re-tuning en hold-out)**: el detector queda
+   validado por PR-AUC, pero el umbral de operación debe recalibrarse de forma
+   rolling/out-of-fold en producción (nunca sobre este hold-out). El tool de M4
+   reporta la probabilidad y, si se necesita un corte, el umbral recalibrado.

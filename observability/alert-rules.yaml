@@ -1,0 +1,43 @@
+# Fase 4.5 — reglas de alerta del M2.
+# Se evalúan por Prometheus (kube-prometheus-stack). El label release debe coincidir
+# con el nombre de release del stack (por defecto "kube-prom") para que ruleSelector
+# lo tome; si instalás con otro nombre, ajustá ese label.
+#   kubectl apply -f observability/alert-rules.yaml
+# Alertmanager está apagado en kube-prometheus-stack-values.yaml; para recibir avisos,
+# habilitarlo o usar alertas de Grafana. Las reglas igual quedan visibles en Prometheus.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: m2-alerts
+  labels:
+    release: kube-prom
+    app.kubernetes.io/name: jobs-exporter
+spec:
+  groups:
+    - name: m2.rules
+      rules:
+        - alert: M2ExporterDown
+          expr: absent(m2_up)
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Exporter del M2 caído (sin métricas m2_*)"
+
+        - alert: M2IngestStale
+          expr: m2_ingest_lag_hours > 30
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Ingesta CAMMESA atrasada"
+            description: "Lag de {{ $value }} h (umbral 30 h)."
+
+        - alert: M2RollingBrierHigh
+          expr: m2_rolling_brier > 0.25
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Calibración degradada en {{ $labels.target }}"
+            description: "Brier {{ $value }} > 0.25 en la ventana rodante."

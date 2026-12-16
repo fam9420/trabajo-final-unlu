@@ -27,3 +27,21 @@ module1/artifacts/*.pkl
 # IDE
 .vscode/
 .idea/
+
+# Terraform / OpenTofu
+terraform/**/.terraform/
+terraform/**/*.tfstate
+terraform/**/*.tfstate.*
+terraform/envs/*/backend.hcl
+terraform/envs/*/*.tfvars
+terraform/**/*.tfplan
+crash.log
+
+# Helm / local
+*.tgz
+
+# Entregables/insumos locales que no van al repo
+Propuesta*.docx
+Mid-Term*.pdf
+Trabajo_Final_Modulo_1_Murillo.zip
+

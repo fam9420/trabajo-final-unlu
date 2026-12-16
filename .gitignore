@@ -11,8 +11,8 @@ dist/
 # Entorno virtual (excluir de OneDrive y de git)
 .venv/
 
-# Datos (raw/interim/processed) y artefactos pesados
-data/
+# Datos (raw/interim/processed) y artefactos pesados (solo la carpeta data/ de la raíz)
+/data/
 module1/artifacts/*.joblib
 module1/artifacts/*.pkl
 

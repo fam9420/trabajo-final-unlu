@@ -123,3 +123,17 @@ jobs:
             fi
           done
           kubectl get pods,svc,hpa,pvc,cronjob
+
+      - name: Aplicar schema y registrar version
+        run: |
+          if kubectl get statefulset postgres >/dev/null 2>&1; then
+            kubectl wait --for=condition=ready pod/postgres-0 --timeout=300s
+            kubectl exec -i postgres-0 -- psql -U m2 -d m2 < model/lifecycle/schema.sql
+          fi
+          kubectl run versionar --image="$REGION-docker.pkg.dev/$PROJECT_ID/$AR_REPO/jobs:$IMAGE_TAG" \
+            --restart=Never --env=GCS_BUCKET="$PROJECT_ID-m2-models" \
+            --env=DATABASE_URL="postgresql://m2:changeme@postgres:5432/m2" \
+            --command -- python -m lifecycle.versionar
+          kubectl wait --for=jsonpath='{.status.phase}'=Succeeded pod/versionar --timeout=300s
+          kubectl logs versionar
+          kubectl delete pod versionar --ignore-not-found

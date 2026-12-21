@@ -4,16 +4,23 @@ Endpoints:
   - POST /predict -> probabilidad de spike mañana: total, pico y resto.
   - GET  /healthz -> 200 cuando el modelo está cargado, 503 antes (readiness).
   - GET  /metrics -> formato de exposición de Prometheus.
+  - GET  /versions -> versiones registradas en Postgres (o la del bundle en memoria).
+  - POST /promote  -> marca una versión como activa en Postgres.
   - GET  /        -> ayuda corta.
 
 El modelo (model.joblib) se hornea en la imagen al construirla (train.py) y se
 carga UNA vez al arrancar: hasta entonces /healthz responde 503, así Kubernetes
 no manda tráfico a un pod cuyos pesos todavía no están listos.
+
+Si DATABASE_URL está seteado, cada /predict registra (best-effort, no bloqueante)
+una fila en `requests` con endpoint, status, latencia y versión, para el historial
+de peticiones que pide la consigna (2.4).
 """
 
 from __future__ import annotations
 
 import os
+import threading
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -26,6 +33,7 @@ from pydantic import BaseModel, Field
 
 MODEL_PATH = Path(os.environ.get("MODEL_PATH", "model.joblib"))
 PORT = int(os.environ.get("PORT", "8081"))
+DATABASE_URL = os.environ.get("DATABASE_URL", "")
 
 PREDICTIONS = Counter("model_predictions_total", "Predicciones servidas")
 PREDICT_LATENCY = Histogram("model_predict_seconds", "Latencia de /predict (s)")
@@ -50,6 +58,30 @@ def _freeze_n_jobs(bundle) -> None:
             clf.n_jobs = 1
 
 
+def _db():
+    import psycopg
+
+    return psycopg.connect(DATABASE_URL, connect_timeout=3)
+
+
+def _log_request(endpoint: str, status: int, latency_ms: float, model_version: str) -> None:
+    if not DATABASE_URL:
+        return
+
+    def _run() -> None:
+        try:
+            with _db() as conn, conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO requests (endpoint, status, latency_ms, model_version) "
+                    "VALUES (%s, %s, %s, %s)",
+                    (endpoint, status, round(latency_ms, 2), model_version),
+                )
+        except Exception:
+            pass
+
+    threading.Thread(target=_run, daemon=True).start()
+
+
 class PredictRequest(BaseModel):
     spikes_ayer: int = Field(0, ge=0)
     spikes_tarde_ayer: int = Field(0, ge=0)
@@ -68,6 +100,10 @@ class PredictRequest(BaseModel):
     resto_ayer: int = Field(0, ge=0, le=1)
 
 
+class PromoteRequest(BaseModel):
+    version: str
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     try:
@@ -84,7 +120,8 @@ app = FastAPI(title="spike-detector", version="1.0.0", lifespan=lifespan)
 def index() -> dict[str, object]:
     return {
         "service": "spike-detector",
-        "endpoints": ["POST /predict", "GET /healthz", "GET /metrics", "GET /docs"],
+        "endpoints": ["POST /predict", "GET /healthz", "GET /metrics",
+                      "GET /versions", "POST /promote", "GET /docs"],
         "example": {"spikes_ayer": 2, "spikes_tarde_ayer": 1, "spikes_7d": 6, "pico_ayer": 1},
     }
 
@@ -116,8 +153,10 @@ def predict(req: PredictRequest) -> dict[str, object]:
         for name, model in bundle["models"].items()
     }
     thr = bundle["thresholds"]
+    lat_ms = (time.time() - start) * 1000
     PREDICTIONS.inc()
-    PREDICT_LATENCY.observe(time.time() - start)
+    PREDICT_LATENCY.observe(lat_ms / 1000)
+    _log_request("/predict", 200, lat_ms, bundle["model_version"])
     return {
         "p_spike_total": probs["total"],
         "p_spike_pico": probs["pico"],
@@ -127,6 +166,47 @@ def predict(req: PredictRequest) -> dict[str, object]:
         "spike_resto": probs["resto"] >= thr["resto"],
         "model_version": bundle["model_version"],
     }
+
+
+@app.get("/versions")
+def versions() -> dict[str, object]:
+    if not DATABASE_URL:
+        version = _bundle["model_version"] if _bundle else None
+        return {"versions": [{"version": version, "active": True, "source": "in-memory"}]}
+    try:
+        with _db() as conn, conn.cursor() as cur:
+            cur.execute(
+                "SELECT version, active, model_type, created_at FROM models "
+                "ORDER BY created_at DESC LIMIT 100"
+            )
+            rows = [
+                {
+                    "version": r[0], "active": r[1], "model_type": r[2],
+                    "created_at": r[3].isoformat() if r[3] else None,
+                }
+                for r in cur.fetchall()
+            ]
+        return {"versions": rows}
+    except Exception as exc:
+        raise HTTPException(500, f"db error: {exc}")
+
+
+@app.post("/promote")
+def promote(req: PromoteRequest) -> dict[str, object]:
+    if not DATABASE_URL:
+        raise HTTPException(503, "DATABASE_URL no configurado")
+    try:
+        with _db() as conn, conn.cursor() as cur:
+            cur.execute("SELECT 1 FROM models WHERE version = %s", (req.version,))
+            if cur.fetchone() is None:
+                raise HTTPException(404, f"version {req.version} no existe")
+            cur.execute("UPDATE models SET active = false WHERE active")
+            cur.execute("UPDATE models SET active = true WHERE version = %s", (req.version,))
+        return {"version": req.version, "active": True}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(500, f"db error: {exc}")
 
 
 if __name__ == "__main__":

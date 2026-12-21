@@ -40,6 +40,8 @@ GCP unlu-ia-murillo (us-central1 / us-central1-a)
        └─ Deployment jobs-exporter (:8090, /metrics) para frescura y precisión rodante
 ```
 
+![Diagrama de arquitectura](arquitectura.png)
+
 ## 3. Decisiones de diseño
 
 - **Qué se sirve**: el detector G+G2b (3 probabilidades día-level) en lugar del
@@ -135,7 +137,9 @@ POST /predict
  "spike_total": true, "spike_pico": true, "spike_resto": false,
  "model_version": "detector-G2b-2026-06-30"}
 ```
-Errores: 422 si un campo no valida; 503 si el modelo no está cargado.
+Errores: 422 si un campo no valida; 503 si el modelo no está cargado. Si
+`DATABASE_URL` está seteado, cada petición se registra (best-effort, no
+bloqueante) en la tabla `requests` con endpoint, status, latencia y versión.
 
 ### GET /healthz
 - 200 `{"status":"ok"}` cuando el modelo está cargado; 503 antes (readiness de Kubernetes).
@@ -143,6 +147,12 @@ Errores: 422 si un campo no valida; 503 si el modelo no está cargado.
 ### GET /metrics
 - Formato de exposición de Prometheus: `model_predictions_total`,
   `model_predict_seconds` (histograma de latencia).
+
+### GET /versions
+- Lista las versiones registradas en Postgres (o la del bundle en memoria si no hay DB).
+
+### POST /promote
+- Body `{"version": "..."}`; marca esa versión como activa en Postgres (404 si no existe).
 
 ### GET / (índice)
 - Texto con servicio y lista de endpoints.

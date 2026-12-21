@@ -1,171 +1,226 @@
-﻿"""Genera el informe PDF del MÃ³dulo 2 a partir de docs/documentacion-modulo2.md.
+﻿"""Genera el informe PDF del Módulo 2 con el estilo de la plantilla de laboratorio.
+
+Cover + una página por entregable, con las evidencias de docs/evidencias/.
 
 Uso: python scripts/generar_informe_m2.py
-Salida: Informe_Modulo_2_Agustin_Murillo.pdf (raÃ­z del repo)
+Salida: Informe_Modulo_2_Agustin_Murillo.pdf (raíz del repo)
 """
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
 from reportlab.lib import colors
+from reportlab.lib.enums import TA_CENTER
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import cm
-from reportlab.platypus import (PageBreak, Paragraph, Preformatted,
-                                SimpleDocTemplate, Spacer, Table, TableStyle)
+from reportlab.platypus import (Image, PageBreak, Paragraph, SimpleDocTemplate,
+                                Spacer, Table, TableStyle)
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / "docs" / "documentacion-modulo2.md"
-OUT = ROOT / "Informe_Modulo_2_Agustin_Murillo.pdf"
+OUTPUT = ROOT / "Informe_Modulo_2_Agustin_Murillo.pdf"
+EV = ROOT / "docs" / "evidencias"
 
 BLUE = colors.HexColor("#244875")
+SUBTITLE = colors.HexColor("#3d4d60")
 TEXT = colors.HexColor("#303b49")
 LIGHT = colors.HexColor("#e7f0f7")
 GRID = colors.HexColor("#c8d2dc")
-USABLE = 17 * cm
 
 styles = getSampleStyleSheet()
-styles.add(ParagraphStyle(name="Cover", parent=styles["Title"], fontName="Helvetica-Bold",
-                          fontSize=20, leading=25, textColor=BLUE, spaceAfter=10))
-styles.add(ParagraphStyle(name="Sub", parent=styles["BodyText"], fontSize=9.5,
-                          leading=13, textColor=colors.HexColor("#3d4d60"), spaceAfter=4))
-styles.add(ParagraphStyle(name="H2m", parent=styles["Heading2"], fontName="Helvetica-Bold",
-                          fontSize=13.5, leading=17, textColor=BLUE, spaceBefore=12, spaceAfter=6))
-styles.add(ParagraphStyle(name="H3m", parent=styles["Heading3"], fontName="Helvetica-Bold",
-                          fontSize=10.5, leading=13, textColor=colors.HexColor("#3d4d60"),
-                          spaceBefore=8, spaceAfter=4))
-styles.add(ParagraphStyle(name="BodyM", parent=styles["BodyText"], fontSize=9.2,
-                          leading=12.6, textColor=TEXT, spaceAfter=6))
-styles.add(ParagraphStyle(name="BulletM", parent=styles["BodyText"], fontSize=9.2,
-                          leading=12.6, textColor=TEXT, leftIndent=14, bulletIndent=4,
-                          spaceAfter=3))
-styles.add(ParagraphStyle(name="CodeM", parent=styles["BodyText"], fontName="Courier",
-                          fontSize=7.6, leading=9.6, textColor=colors.HexColor("#24303d"),
-                          backColor=colors.HexColor("#f2f5f8"), borderPadding=5,
-                          leftIndent=4, rightIndent=4, spaceBefore=4, spaceAfter=8))
-styles.add(ParagraphStyle(name="Cell", parent=styles["BodyText"], fontSize=7.8,
-                          leading=10, textColor=TEXT))
-styles.add(ParagraphStyle(name="CellH", parent=styles["BodyText"], fontSize=7.8,
-                          leading=10, textColor=colors.white, fontName="Helvetica-Bold"))
-
-_REPL = {
-    "\u2014": "-", "\u2013": "-", "\u00d7": "x", "\u2192": "->", "\u2265": ">=",
-    "\u2264": "<=", "\u2026": "...", "\u2019": "'", "\u201c": '"', "\u201d": '"',
-    "\u00ab": '"', "\u00bb": '"', "\u2022": "*",
-}
-
-
-def san(t: str) -> str:
-    for k, v in _REPL.items():
-        t = t.replace(k, v)
-    return t
-
-
-def rich(t: str) -> str:
-    t = san(t).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-    return re.sub(r"`([^`]+)`", r'<font name="Courier" size="8">\1</font>', t)
+styles.add(ParagraphStyle(name="CoverLab", parent=styles["Title"], fontName="Helvetica-Bold",
+                          fontSize=27, leading=33, textColor=BLUE, alignment=TA_CENTER, spaceAfter=22))
+styles.add(ParagraphStyle(name="SubLab", parent=styles["Title"], fontName="Helvetica",
+                          fontSize=16, leading=22, textColor=SUBTITLE, alignment=TA_CENTER, spaceAfter=28))
+styles.add(ParagraphStyle(name="SectionLab", parent=styles["Heading2"], fontName="Helvetica-Bold",
+                          fontSize=16, leading=20, textColor=BLUE, spaceAfter=8))
+styles.add(ParagraphStyle(name="BodyLab", parent=styles["BodyText"], fontName="Helvetica",
+                          fontSize=9.2, leading=12.4, textColor=TEXT, spaceAfter=7))
+styles.add(ParagraphStyle(name="SmallLab", parent=styles["BodyText"], fontName="Helvetica",
+                          fontSize=7.8, leading=9.6, textColor=TEXT, spaceAfter=4))
+styles.add(ParagraphStyle(name="CaptionLab", parent=styles["BodyText"], fontName="Helvetica",
+                          fontSize=8, leading=10, textColor=colors.HexColor("#657586"), alignment=TA_CENTER))
 
 
 def footer(canvas, doc):
     canvas.saveState()
     canvas.setStrokeColor(GRID)
     canvas.line(1.5 * cm, 1.45 * cm, A4[0] - 1.5 * cm, 1.45 * cm)
-    canvas.setFont("Helvetica", 7.5)
+    canvas.setFont("Helvetica", 8)
     canvas.setFillColor(colors.HexColor("#657586"))
-    canvas.drawString(1.5 * cm, 0.85 * cm,
-                      "MÃ³dulo 2 - Infraestructura TecnolÃ³gica para IA - AgustÃ­n Murillo")
-    canvas.drawRightString(A4[0] - 1.5 * cm, 0.85 * cm, f"PÃ¡gina {doc.page}")
+    canvas.drawString(1.5 * cm, 0.85 * cm, "Modulo 2 - Infraestructura Tecnologica para IA - Agustin Murillo")
+    canvas.drawRightString(A4[0] - 1.5 * cm, 0.85 * cm, f"Pagina {doc.page}")
     canvas.restoreState()
 
 
-def parse_table(rows: list[str]) -> Table:
-    grid = [[c.strip() for c in r.strip().strip("|").split("|")] for r in rows]
-    grid = [r for r in grid if not all(set(c) <= set("-: ") for c in r)]
-    header, body = grid[0], grid[1:]
-    n = len(header)
-    data = [[Paragraph(rich(c), styles["CellH"]) for c in header]]
-    for r in body:
-        r = (r + [""] * n)[:n]
-        data.append([Paragraph(rich(c), styles["Cell"]) for c in r])
-    lens = [max(len(r[i]) for r in grid) for i in range(n)]
-    widths = [max(1.3 * cm, USABLE * w / max(sum(lens), 1)) for w in lens]
-    scale = USABLE / sum(widths)
-    widths = [w * scale for w in widths]
-    t = Table(data, colWidths=widths, repeatRows=1)
+def image(filename, max_height=10 * cm, max_width=17 * cm):
+    item = Image(str(EV / filename))
+    scale = min(max_width / item.imageWidth, max_height / item.imageHeight, 1)
+    item.drawWidth = item.imageWidth * scale
+    item.drawHeight = item.imageHeight * scale
+    item.hAlign = "CENTER"
+    return item
+
+
+def image_file(path, max_height=10 * cm, max_width=17 * cm):
+    item = Image(str(ROOT / path))
+    scale = min(max_width / item.imageWidth, max_height / item.imageHeight, 1)
+    item.drawWidth = item.imageWidth * scale
+    item.drawHeight = item.imageHeight * scale
+    item.hAlign = "CENTER"
+    return item
+
+
+def framed(flowables, width=17.5 * cm):
+    t = Table([[flowables]], colWidths=[width])
     t.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, 0), BLUE),
-        ("GRID", (0, 0), (-1, -1), 0.4, GRID),
-        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, LIGHT]),
+        ("BOX", (0, 0), (-1, -1), 0.75, GRID),
+        ("LEFTPADDING", (0, 0), (-1, -1), 8),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+        ("TOPPADDING", (0, 0), (-1, -1), 8),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
-        ("LEFTPADDING", (0, 0), (-1, -1), 3),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 3),
-        ("TOPPADDING", (0, 0), (-1, -1), 3),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
     ]))
     return t
 
 
-def build() -> None:
-    lines = SRC.read_text(encoding="utf-8").splitlines()
-    flow = []
-    i = 0
-    n = len(lines)
-    first_h1 = True
-    while i < n:
-        line = lines[i]
-        if line.startswith("```"):
-            i += 1
-            buf = []
-            while i < n and not lines[i].startswith("```"):
-                buf.append(san(lines[i]))
-                i += 1
-            i += 1
-            flow.append(Preformatted("\n".join(buf), styles["CodeM"]))
-            continue
-        if line.strip().startswith("|"):
-            rows = []
-            while i < n and lines[i].strip().startswith("|"):
-                rows.append(lines[i])
-                i += 1
-            flow.append(parse_table(rows))
-            flow.append(Spacer(1, 0.25 * cm))
-            continue
-        if line.startswith("# "):
-            style = "Cover" if first_h1 else "H2m"
-            first_h1 = False
-            flow.append(Paragraph(rich(line[2:].strip()), styles[style]))
-        elif line.startswith("## "):
-            flow.append(Paragraph(rich(line[3:].strip()), styles["H2m"]))
-        elif line.startswith("### "):
-            flow.append(Paragraph(rich(line[4:].strip()), styles["H3m"]))
-        elif line.startswith("- ") or line.startswith("* "):
-            flow.append(Paragraph(rich(line[2:].strip()), styles["BulletM"], bulletText="\u2022"))
-        elif re.match(r"^\d+\.\s", line):
-            flow.append(Paragraph(rich(line.strip()), styles["BulletM"]))
-        elif line.startswith("Trabajo Final") or line.startswith("Curso 2") or line.startswith("Autor:"):
-            flow.append(Paragraph(rich(line.strip()), styles["Sub"]))
-        elif line.strip():
-            buf = [line.strip()]
-            i += 1
-            while i < n and lines[i].strip() and not lines[i].startswith(("#", "- ", "* ", "```", "|")) \
-                    and not re.match(r"^\d+\.\s", lines[i]) \
-                    and not lines[i].startswith(("Trabajo Final", "Curso 2", "Autor:")):
-                buf.append(lines[i].strip())
-                i += 1
-            flow.append(Paragraph(rich(" ".join(buf)), styles["BodyM"]))
-            continue
-        i += 1
-
-    doc = SimpleDocTemplate(str(OUT), pagesize=A4,
-                            leftMargin=1.9 * cm, rightMargin=1.9 * cm,
-                            topMargin=1.7 * cm, bottomMargin=1.8 * cm,
-                            title="MÃ³dulo 2 - Infraestructura TecnolÃ³gica para IA")
-    doc.build(flow, onFirstPage=footer, onLaterPages=footer)
-    print(f"PDF generado: {OUT} ({OUT.stat().st_size // 1024} KB)")
+def page(number, title, description, evidence, caption):
+    return [
+        Paragraph(f"Entregable {number} | {title}", styles["SectionLab"]),
+        Paragraph(description, styles["BodyLab"]),
+        Spacer(1, 0.15 * cm),
+        framed(evidence),
+        Paragraph(f"Evidencia: {caption}", styles["CaptionLab"]),
+        PageBreak(),
+    ]
 
 
-if __name__ == "__main__":
-    build()
+story = [
+    Spacer(1, 2.0 * cm),
+    Paragraph("Trabajo Final - Infraestructura", styles["CoverLab"]),
+    Paragraph("Despliegue de un detector de spikes del costo marginal del MEM en GKE", styles["SubLab"]),
+    Table([
+        [Paragraph("<b>Estudiante</b>", styles["BodyLab"]), Paragraph("Agustin Murillo", styles["BodyLab"])],
+        [Paragraph("<b>Proyecto</b>", styles["BodyLab"]), Paragraph("trabajo-final-unlu - detector de spikes del costo marginal (FastAPI + GKE)", styles["BodyLab"])],
+        [Paragraph("<b>Repositorio</b>", styles["BodyLab"]), Paragraph("github.com/fam9420/trabajo-final-unlu", styles["BodyLab"])],
+        [Paragraph("<b>Entorno</b>", styles["BodyLab"]), Paragraph("Proyecto unlu-ia-murillo, region us-central1 (zona us-central1-a)", styles["BodyLab"])],
+        [Paragraph("<b>Modelo</b>", styles["BodyLab"]), Paragraph("Detector G+G2b (RandomForest + Regresion Logistica), 15 features, bundle 6.95 MB", styles["BodyLab"])],
+        [Paragraph("<b>Curso</b>", styles["BodyLab"]), Paragraph("Diplomatura de Posgrado en Desarrollo de Soluciones de IA Generativa en la Nube (UNLu)", styles["BodyLab"])],
+    ], colWidths=[4.2 * cm, 12.8 * cm], style=TableStyle([
+        ("BACKGROUND", (0, 0), (0, -1), LIGHT),
+        ("GRID", (0, 0), (-1, -1), 0.5, GRID),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 10),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 10),
+        ("TOPPADDING", (0, 0), (-1, -1), 7),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
+    ])),
+    Spacer(1, 0.35 * cm),
+    Paragraph("El objetivo fue desplegar en Google Cloud el detector de spikes del costo marginal del MEM "
+              "(entrenado en el Modulo 1) como un servicio FastAPI sobre GKE, con infraestructura como codigo, "
+              "CI/CD con OIDC, ciclo de vida versionado en GCS + Postgres, alertas y pruebas de carga. "
+              "El sistema queda como plataforma base reutilizable para el Modulo 4.", styles["BodyLab"]),
+    PageBreak(),
+]
 
+story += [
+    Paragraph("Arquitectura", styles["SectionLab"]),
+    Paragraph("Componentes del sistema y sus relaciones: GitHub dispara CI/CD con OIDC; Terraform levanta "
+              "la red, GKE y Artifact Registry; Helm despliega el servicio, la base y los jobs; el modelo se "
+              "versiona en GCS y se registra en Postgres.", styles["BodyLab"]),
+    Spacer(1, 0.15 * cm),
+    framed([image_file("docs/arquitectura.png", 13 * cm)]),
+    Paragraph("Evidencia: diagrama de arquitectura del Modulo 2.", styles["CaptionLab"]),
+    PageBreak(),
+]
+
+story += page(
+    "1.1",
+    "Pipeline CI/CD con OIDC",
+    "ci.yml ejecuta los tests del modelo, construye las imagenes model y jobs, verifica /healthz y publica "
+    "en Artifact Registry autenticando por Workload Identity Federation (sin claves de larga duracion). "
+    "Los tags son el SHA del commit (nunca latest).",
+    image("01-ci-cicd.png", 8.5 * cm),
+    "Workflow ci en verde: test, build, build-jobs, publish y publish-jobs.",
+)
+
+story += page(
+    "2.1",
+    "Terraform aplica la infraestructura",
+    "deploy.yml aplica el entorno dev (red, GKE zonal y Artifact Registry) con state remoto en GCS, y deja el "
+    "cluster m2-dev-gke con node pool e2-medium (autoscaling 1..3) para no quemar presupuesto.",
+    [image("02-deploy-cd.png", 7.5 * cm), Spacer(1, 0.25 * cm), image("05-gke-cluster.png", 6.5 * cm)],
+    "Workflow deploy en verde y cluster m2-dev-gke con node pool e2-medium.",
+)
+
+story += page(
+    "3.1",
+    "Helm despliega y prueba el servicio",
+    "Helm instala postgres (StatefulSet + PVC), model (Deployment + Service + HPA) y jobs (CronJobs + exporter). "
+    "El endpoint /predict responde con la version detector-G2b-2026-06-30 y /healthz en 200.",
+    [image("07-pods-hpa.png", 7.0 * cm), Spacer(1, 0.25 * cm),
+     image("08-endpoint-predict-b.png", 5.5 * cm)],
+    "Pods/HPA en Running y respuesta de /healthz y /predict.",
+)
+
+story += page(
+    "4.1",
+    "Imagenes en Artifact Registry",
+    "Las imagenes model y jobs quedan publicadas en el repositorio trabajo-final, identificadas por el SHA del "
+    "commit. El bundle del detector se hornea en la imagen durante el build.",
+    image("04-artifact-registry.png", 8.0 * cm),
+    "Artifact Registry: repositorio trabajo-final con las imagenes model y jobs.",
+)
+
+story += page(
+    "5.1",
+    "Ciclo de vida versionado",
+    "schema.sql crea las tablas del ciclo de vida y versionar sube el bundle a GCS (model.joblib + metadata.json) "
+    "y registra la version en Postgres con una regla de promocion por PR-AUC estricto.",
+    [image("09-versionado-gcs.png", 6.5 * cm), Spacer(1, 0.25 * cm), image("10-postgres-versiones.png", 6.5 * cm)],
+    "Versiones en GCS y registro en Postgres con active=true.",
+)
+
+story += page(
+    "6.1",
+    "Seguridad y presupuesto",
+    "La autenticacion de CI/CD usa Workload Identity Federation con dos service accounts (ci-artifact-writer y "
+    "gh-deployer). Se conserva el budget de cuenta alerta-unlu (100 USD) y se agrega M2 monthly budget (30 USD) "
+    "por IaC, con umbrales al 50/90/100 por ciento.",
+    [image("03-variables-oidc.png", 7.0 * cm), Spacer(1, 0.25 * cm), image("06-budgets.png", 5.5 * cm)],
+    "Variables de repositorio (OIDC) y budgets activos en Billing.",
+)
+
+story += page(
+    "7.1",
+    "Pruebas de carga",
+    "Matriz de k6 como Job dentro del cluster: replicas 1/3/5 por carga 1/2/5/10 VUs, con 0 por ciento de errores "
+    "en las 12 celdas. La latencia base es de ~150 ms por request; una replica satura (~3 rps) mientras 3-5 "
+    "replicas agregan capacidad (~13-15 rps). El HPA aporta bajo carga concurrente, no en la operacion normal "
+    "(24 predicciones por dia). Detalle en docs/fase5-resultados.md.",
+    image("11-loadtest-hpa.png", 8.5 * cm),
+    "Tabla de resultados de carga (docs/fase5-resultados.md) junto al HPA.",
+)
+
+story += page(
+    "8.1",
+    "Cleanup y cierre",
+    "Al terminar se pausa el cluster con enable_gke=false; se conservan red, Artifact Registry, buckets GCS, "
+    "WIF y budgets. No quedan clusters activos ni nodos facturando.",
+    image("12-cleanup-pausa.png", 5.0 * cm),
+    "gcloud container clusters list vacio tras pausar el cluster.",
+)
+
+doc = SimpleDocTemplate(
+    str(OUTPUT),
+    pagesize=A4,
+    rightMargin=1.5 * cm,
+    leftMargin=1.5 * cm,
+    topMargin=1.35 * cm,
+    bottomMargin=1.8 * cm,
+    title="Modulo 2 - Infraestructura Tecnologica para IA - Agustin Murillo",
+    author="Agustin Murillo",
+)
+doc.build(story, onFirstPage=footer, onLaterPages=footer)
+print(OUTPUT)

@@ -74,3 +74,15 @@ def test_metrics(client):
     client.post("/predict", json={"spikes_ayer": 1})
     r = client.get("/metrics")
     assert b"model_predictions_total" in r.content
+
+
+def test_versions_inmemory(client):
+    r = client.get("/versions")
+    assert r.status_code == 200
+    assert r.json()["versions"][0]["source"] == "in-memory"
+
+
+def test_promote_requires_db(client):
+    r = client.post("/promote", json={"version": "vX"})
+    assert r.status_code == 503
+

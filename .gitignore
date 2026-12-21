@@ -40,8 +40,9 @@ crash.log
 # Helm / local
 *.tgz
 
-# Documentación interna y PDFs — no van al repo
+# Documentación interna, prompts de trabajo y PDFs — no van al repo
 docs/
+AGENTS.md
 *.pdf
 
 # Entregables/insumos locales que no van al repo

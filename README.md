@@ -29,7 +29,55 @@ pip install -e ".[dev]"
 
 ## Ejecutar M2 (despliegue)
 
-El servicio sirve el detector de spikes (probabilidad diaria de spike: total, pico y resto).
+El servicio sirve el detector de spikes: para cada día estima la probabilidad de spike de costo marginal (total, bloque pico 18–23 h y bloque resto 5–18 h). El bundle `detector-G2b-2026-06-30` va horneado en la imagen; el contenedor solo infiere.
+
+### Probar el servicio en local
+
+```powershell
+docker build -t model:local ./model
+docker run --rm -p 8081:8081 model:local
+```
+
+En otra terminal:
+
+```powershell
+Invoke-RestMethod http://localhost:8081/healthz
+Invoke-RestMethod -Method Post http://localhost:8081/predict -ContentType 'application/json' -Body '{"spikes_ayer":3,"pico_ayer":1}'
+```
+
+`/healthz` responde `{"status":"ok"}` cuando el modelo ya cargó. `/predict` acepta las 15 features; las omitidas toman default.
+
+Ejemplo de respuesta:
+
+```json
+{
+  "p_spike_total": 0.276,
+  "p_spike_pico": 0.276,
+  "p_spike_resto": 0.122,
+  "spike_total": true,
+  "spike_pico": false,
+  "spike_resto": false,
+  "model_version": "detector-G2b-2026-06-30"
+}
+```
+
+Los flags `spike_*` usan los umbrales congelados del bundle (total 0.227, pico 0.3173, resto 0.4271). Un campo fuera de rango devuelve 422; si el modelo no cargó, 503.
+
+### Endpoints
+
+| Método | Ruta | Qué hace |
+|---|---|---|
+| GET | `/` | Nombre del servicio y lista de endpoints |
+| GET | `/healthz` | 200 si el modelo está cargado; 503 si todavía no |
+| POST | `/predict` | Probabilidades y flags de spike (total / pico / resto) |
+| GET | `/metrics` | Métricas Prometheus (`model_predictions_total`, latencia) |
+| GET | `/versions` | Versiones registradas (Postgres, o el bundle en memoria) |
+| POST | `/promote` | Marca una versión como activa (`{"version":"..."}`; requiere DB) |
+| GET | `/docs` | Documentación interactiva de FastAPI |
+
+Features de `/predict` (todas opcionales): `spikes_ayer`, `spikes_tarde_ayer`, `spikes_7d`, `cm_max_ayer_rel`, `cm_tarde_ayer_rel`, `dem_prev_max`, `temp_gba_max_ayer`, `temp_cba_max_ayer`, `temp_ros_max_ayer`, `dow` (0–6), `mes` (1–12), `feriado` (0/1), `es_fin_de_semana` (0/1), `pico_ayer` (0/1), `resto_ayer` (0/1).
+
+### Infraestructura y CI/CD
 
 En Windows, si `make` no está disponible, usar los comandos equivalentes de abajo.
 
@@ -49,6 +97,8 @@ En Windows, si `make` no está disponible, usar los comandos equivalentes de aba
    `GCP_SERVICE_ACCOUNT` (ci-artifact-writer), `GCP_DEPLOY_SERVICE_ACCOUNT` (gh-deployer),
    `GCP_REGION`, `GCP_ZONE`, `AR_REPOSITORY`. Luego `ci.yml` publica las imágenes y `deploy.yml`
    (manual) aplica Terraform y Helm.
+
+El cluster de GKE puede estar pausado para no facturar el nodo. En ese caso la prueba reproducible es el contenedor local de arriba.
 
 ## Estructura
 

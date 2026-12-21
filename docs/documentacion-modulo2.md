@@ -4,6 +4,44 @@ Trabajo Final — Diplomatura de Posgrado en Desarrollo de Soluciones de IA Gene
 Curso 2 — Infraestructura Tecnológica para Inteligencia Artificial
 Autor: Agustín Murillo · Repo: fam9420/trabajo-final-unlu · Proyecto GCP: unlu-ia-murillo
 
+## Contexto
+
+El Mercado Eléctrico Mayorista (MEM) argentino publica, hora a hora, el **costo marginal
+operativo**: el costo de producir un MWh adicional, fijado por la unidad marginal
+despachada. Es una señal que mueve decisiones reales —despacho de generación, uso de
+combustibles, importación/exportación y comercialización— aunque no determina la tarifa
+del usuario residencial (que es plana). En el Módulo 1 se entrenó un **detector de
+spikes**: días con horas de costo inusualmente alto respecto de su propio régimen
+reciente.
+
+Este Módulo 2 lleva ese detector a **producción en Google Cloud**. El objetivo no es
+solo servir el modelo, sino montar la **plataforma reutilizable** del proyecto
+integrador: infraestructura como código, contenedores, Kubernetes, CI/CD con OIDC,
+ciclo de vida versionado del modelo y una base de datos para analizar el comportamiento
+del sistema. El Módulo 4 reutilizará esta misma plataforma para el agente conversacional
+(LLM + MCP).
+
+Fuentes: **CAMMESA** (costo marginal operado y demanda del SADI) y **Open-Meteo**
+(temperatura de GBA, Córdoba y Rosario), ambas públicas.
+
+**Qué se desplegó.** El servicio responde una pregunta concreta para cada día: ¿cuál es
+la probabilidad de que mañana haya un pico de precio, y en qué franja del día (pico de
+18 a 23 h o resto de 5 a 18 h)? Son tres modelos chicos de scikit-learn —dos Random
+Forest y una regresión logística— que combinan 15 datos conocidos a la hora de
+pronosticar: el precio y la demanda de los días previos, la temperatura de las tres
+zonas, el calendario y cuántos picos hubo en los últimos días.
+
+**Entrenamiento local.** El modelo se entrenó en la computadora local (no en la nube)
+sobre ~7 años de historia del MEM (2019–2026, ~61.000 horas), en unos 18 segundos, y el
+resultado es un único archivo de 6,95 MB. Ese archivo se incluye dentro de la imagen
+del servicio al construirla, y el contenedor lo carga al arrancar: la nube solo lo
+sirve, no lo reentrena. Los umbrales de decisión se fijaron una sola vez con datos de
+validación, antes de mirar el período de prueba.
+
+La decisión metodológica central está en `docs/decisiones-m1.md`: validación
+**cronológica** (nunca mezcla aleatoria de fechas), baseline de persistencia, y un
+**hold-out honesto** (invierno 2026) preregistrado que el detector supera en PR-AUC.
+
 ## 1. Caso de estudio y objetivo
 
 El Módulo 1 construyó un **detector de spikes del costo marginal operativo horario del

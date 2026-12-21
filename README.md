@@ -41,15 +41,20 @@ Layout alineado al repo template de la cátedra. Guía completa: `docs/plan-modu
 
 ## Estructura
 
-- `common/` — código compartido M1↔M3 (schema de features, fetch climático Open-Meteo)
-- `module1/` — clasificador de banda del costo marginal (M1). Plan: `docs/plan-modulo1.md`
-- `model/` — servidor de inferencia del detector de spikes (M2): `train.py`, `serve.py`, Dockerfile, tests
-- `terraform/` — IaC del M2 (`modules/{network,gke,artifact-registry,ci-oidc}`, `envs/{dev,prod}`, `bootstrap/`)
-- `helm/charts/` — `model` (Deployment+HPA) y `postgres` (StatefulSet+PVC)
-- `observability/`, `loadtest/`, `scripts/` — Prometheus, k6 y bootstrap/tags
-- `.github/workflows/` — `ci.yml` (test/build/publish OIDC) y `deploy.yml` (terraform + helm)
+**Módulo 1** — clasificador/detector del costo marginal
+- `module1/` — ingesta, features, entrenamiento, notebooks y artefactos. Plan: `docs/plan-modulo1.md`
+- `common/` — código compartido (schema de features, fetch Open-Meteo)
+
+**Módulo 2** — despliegue en Google Cloud
+- `model/` — servidor de inferencia (`train.py`, `serve.py`, Dockerfile, tests) y `lifecycle/` (versionado, jobs, alertas, schema)
+- `terraform/` — IaC (`modules/{network,gke,artifact-registry,ci-oidc}`, `envs/{dev,prod}`, `bootstrap/`)
+- `helm/charts/` — `model`, `postgres` y `jobs`
+- `.github/workflows/` — `ci.yml` y `deploy.yml`
+- `observability/`, `loadtest/`, `scripts/` — Prometheus, k6, bootstrap/tags/diagrama/informe
+
+**Compartido / datos**
 - `data/` — `raw/`, `interim/`, `processed/` (no versionado en git)
-- `docs/` — plan de módulos, notas de fuentes, decisiones documentadas
+- `docs/` — planes, decisiones, documentación y evidencias
 
 ## Decisiones clave M1 (detalle en docs/)
 

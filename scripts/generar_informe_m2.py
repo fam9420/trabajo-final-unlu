@@ -125,6 +125,37 @@ story = [
 ]
 
 story += [
+    Paragraph("Contexto", styles["SectionLab"]),
+    Paragraph("El Mercado Electrico Mayorista argentino publica hora a hora el costo marginal operativo: "
+              "el costo de producir un MWh adicional, fijado por la unidad marginal despachada. Es una señal "
+              "que mueve decisiones reales de despacho, generacion y comercializacion, aunque no determina la "
+              "tarifa del usuario residencial (que es plana). En el Modulo 1 se entreno un detector de spikes: "
+              "dias con horas de costo inusualmente alto respecto de su propio regimen reciente.", styles["BodyLab"]),
+    Paragraph("Este Modulo 2 lleva ese detector a produccion en Google Cloud, montando la plataforma "
+              "reutilizable del proyecto integrador: infraestructura como codigo, contenedores, Kubernetes, "
+              "CI/CD con OIDC, ciclo de vida versionado del modelo y una base de datos. El Modulo 4 reutilizara "
+              "esta misma plataforma para el agente conversacional (LLM + MCP).", styles["BodyLab"]),
+    Paragraph("Fuentes: CAMMESA (costo marginal operado y demanda del SADI) y Open-Meteo (temperatura de GBA, "
+              "Cordoba y Rosario), ambas publicas.", styles["BodyLab"]),
+    Paragraph("Que se desplego. El servicio responde una pregunta concreta para cada dia: cual es la probabilidad "
+              "de que manana haya un pico de precio, y en que franja del dia (pico de 18 a 23 h o resto de 5 a "
+              "18 h)? Son tres modelos chicos de scikit-learn (dos Random Forest y una regresion logistica) que "
+              "combinan 15 datos conocidos a la hora de pronosticar: el precio y la demanda de los dias previos, "
+              "la temperatura de las tres zonas, el calendario y cuantos picos hubo en los ultimos dias.",
+              styles["BodyLab"]),
+    Paragraph("Entrenamiento local. El modelo se entreno en la computadora local (no en la nube) sobre unos 7 "
+              "anios de historia del MEM (2019-2026, unas 61.000 horas), en unos 18 segundos, y el resultado es "
+              "un unico archivo de 6,95 MB. Ese archivo se incluye dentro de la imagen del servicio al "
+              "construirla, y el contenedor lo carga al arrancar: la nube solo lo sirve, no lo reentrena. Los "
+              "umbrales de decision se fijaron una sola vez con datos de validacion, antes de mirar el periodo "
+              "de prueba.", styles["BodyLab"]),
+    Paragraph("La validacion es cronologica (nunca mezcla aleatoria de fechas), contra un baseline de "
+              "persistencia, con un hold-out honesto de invierno 2026 preregistrado que el detector supera en "
+              "PR-AUC (docs/decisiones-m1.md).", styles["BodyLab"]),
+    PageBreak(),
+]
+
+story += [
     Paragraph("Arquitectura", styles["SectionLab"]),
     Paragraph("Componentes del sistema y sus relaciones: GitHub dispara CI/CD con OIDC; Terraform levanta "
               "la red, GKE y Artifact Registry; Helm despliega el servicio, la base y los jobs; el modelo se "

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "diplomatura-agentes"
 version = "0.2.0"
-description = "Clasificador de banda del costo marginal del MEM (M1); despliegue cloud (M2); predictor renovable con Open-Meteo (M3); agente MCP sobre pandapower (M4)"
+description = "Clasificador de banda del costo marginal del MEM (M1); despliegue del detector de spikes (M2); predictor renovable con Open-Meteo (M3); agente MCP (M4)"
 requires-python = ">=3.11,<3.13"
 dependencies = [
     "pandas>=2.2,<3.0",

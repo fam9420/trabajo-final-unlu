@@ -1,4 +1,4 @@
-# Targets del Trabajo Final (Módulo 2). Correr desde la raíz del repo.
+# Targets del Trabajo Final (Módulo 2: despliegue del detector de spikes). Correr desde la raíz del repo.
 # Nada acá toca una cuenta cloud. `make` solo lista los targets.
 
 PYTHON     ?= 3.12

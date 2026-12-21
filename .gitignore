@@ -40,8 +40,11 @@ crash.log
 # Helm / local
 *.tgz
 
+# Documentación interna y PDFs — no van al repo
+docs/
+*.pdf
+
 # Entregables/insumos locales que no van al repo
 Propuesta*.docx
-Mid-Term*.pdf
 Trabajo_Final_Modulo_1_Murillo.zip
 

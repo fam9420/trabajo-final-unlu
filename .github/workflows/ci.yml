@@ -36,7 +36,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: docker build model
-        run: docker build -t "model:${{ github.sha }}" ./model
+        run: docker build --build-arg VCS_REF="${{ github.sha }}" -t "model:${{ github.sha }}" ./model
       - name: Smoke test (GET /healthz)
         env:
           IMAGE: model:${{ github.sha }}
@@ -91,7 +91,7 @@ jobs:
           mapfile -t refs < <(./scripts/compute-tags.sh "$IMAGE" "$GITHUB_SHA" "$GITHUB_REF")
           args=()
           for r in "${refs[@]}"; do args+=(-t "$r"); done
-          docker build "${args[@]}" ./model
+          docker build --build-arg VCS_REF="$GITHUB_SHA" "${args[@]}" ./model
           for r in "${refs[@]}"; do docker push "$r"; echo "pushed $r"; done
 
   build-jobs:
@@ -100,7 +100,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: docker build jobs
-        run: docker build -f model/lifecycle/Dockerfile -t "jobs:${{ github.sha }}" .
+        run: docker build --build-arg VCS_REF="${{ github.sha }}" -f model/lifecycle/Dockerfile -t "jobs:${{ github.sha }}" .
 
   publish-jobs:
     if: github.event_name == 'push' && vars.GCP_PROJECT_ID != ''
@@ -129,5 +129,5 @@ jobs:
           mapfile -t refs < <(./scripts/compute-tags.sh "$IMAGE" "$GITHUB_SHA" "$GITHUB_REF")
           args=()
           for r in "${refs[@]}"; do args+=(-t "$r"); done
-          docker build -f model/lifecycle/Dockerfile "${args[@]}" .
+          docker build --build-arg VCS_REF="$GITHUB_SHA" -f model/lifecycle/Dockerfile "${args[@]}" .
           for r in "${refs[@]}"; do docker push "$r"; echo "pushed $r"; done

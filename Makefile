@@ -3,6 +3,7 @@
 
 PYTHON     ?= 3.12
 TAG        ?= local
+VCS_REF    ?= $(shell git rev-parse HEAD 2>/dev/null || echo local)
 TF         ?= $(shell command -v tofu >/dev/null 2>&1 && echo tofu || echo terraform)
 K3D_CLUSTER ?= trabajo-final
 K6_IMAGE   ?= grafana/k6:2.3.0
@@ -22,7 +23,7 @@ test-model: ## pytest del servidor de inferencia (model/)
 	cd model && $(PYTEST)
 
 build-model: ## model:TAG
-	docker build -t model:$(TAG) ./model
+	docker build --build-arg VCS_REF=$(VCS_REF) -t model:$(TAG) ./model
 
 tf-fmt: ## tofu|terraform fmt -check
 	cd terraform && $(TF) fmt -recursive -check

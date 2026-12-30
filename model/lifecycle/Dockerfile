@@ -2,6 +2,9 @@
 #   docker build -f model/lifecycle/Dockerfile -t jobs:local .
 FROM python:3.12-slim
 
+ARG VCS_REF=unknown
+LABEL org.opencontainers.image.revision="$VCS_REF"
+
 WORKDIR /app
 
 COPY model/lifecycle/requirements.txt ./requirements.txt

@@ -6,7 +6,7 @@ Sistema construido módulo a módulo según los 4 cursos oficiales:
 |---|---|---|---|
 | 1 | Introducción a la IA | Clasificador de banda del **costo marginal** horario del MEM (CAMMESA) + reflexión ética | ✅ entregado |
 | 2 | Infraestructura Tecnológica para IA | Despliegue del **detector de spikes** del costo marginal: OpenTofu + Docker + GKE + CI/CD | ✅ entregado |
-| 3 | Aprendizaje Profundo y RNN | Predictor de generación renovable (LSTM o arquitectura con atención) con Open-Meteo y generación por central de CAMMESA | ⏳ |
+| 3 | Aprendizaje Profundo y RNN | Pronóstico intradiario (day-of) del costo marginal horario del MEM (LSTM/GRU) con features de demanda, calendario y temperatura rezagada de Open-Meteo | ⏳ |
 | 4 | IA Generativa | Agente conversacional (LLM) + servidor MCP; evaluación con LLM-as-judge | ⏳ |
 
 ## Setup
@@ -34,7 +34,7 @@ El servicio sirve el detector de spikes: para cada día estima la probabilidad d
 ### Probar el servicio en local
 
 ```powershell
-docker build -t model:local ./model
+docker build --build-arg VCS_REF=$(git rev-parse HEAD) -t model:local ./model
 docker run --rm -p 8081:8081 model:local
 ```
 
@@ -88,7 +88,7 @@ En Windows, si `make` no está disponible, usar los comandos equivalentes de aba
    python -m pytest -q
    ```
    Equivalente: `make test`.
-2. Build local de la imagen: `docker build -t model:local ./model` (equivalente: `make build-model`).
+2. Build local de la imagen: `docker build --build-arg VCS_REF=$(git rev-parse HEAD) -t model:local ./model` (equivalente: `make build-model`).
 3. Validación offline de IaC y charts: `make tf-validate` y `make helm-lint` (requieren `tofu`/`terraform` y `helm`).
 4. Bootstrap GCP una vez (script bash; Git Bash o WSL), con `--apply` para crear recursos:
    `PROJECT_ID=... GITHUB_REPO=owner/repo ./scripts/bootstrap-gcp.sh --apply`.
